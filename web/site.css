@@ -1,0 +1,24 @@
+@import "../design/sprites/sprites.css";
+@import "../design/base.css";
+@import "../design/a/style.css";
+
+[aria-busy=true] { opacity: .6; cursor: progress; }
+.note:focus { outline: none; box-shadow: none; }
+.screen.behind { display: grid; }
+#google { display: grid; gap: 14px; }
+/* A problem on the curtain takes the place of the hint, so the button stays on a short screen. */
+.hint:has(+ #problem) { display: none; }
+/* The human check is invisible unless Cloudflare wants a tap. */
+#human:not(.asking) { margin-top: -14px; }
+/* Google's button is 40 px high. This makes it 48 without changing its shape. */
+#google.ready { align-self: center; width: calc(100% / 1.2); max-width: 400px; height: 48px; transform: scale(1.2); transform-origin: 50% 0; }
+a.btn { text-decoration: none; }
+a.link { display: grid; place-items: center; color: inherit; }
+/* The privacy page holds both languages and shows one. */
+:root[lang=en] .screen[lang=el], :root[lang=el] .screen[lang=en] { display: none; }
+.screen[lang] .languages { justify-content: flex-start; margin-left: -14px; }
+@media (min-width: 640px) and (orientation: landscape) {
+  .screen[lang] { --column: min(600px, 52%) !important; }
+  .screen[lang] .sky { min-height: 40vh; }
+  .screen[lang] .stage { position: fixed; }
+}

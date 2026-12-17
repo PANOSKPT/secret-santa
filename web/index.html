@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#7cc8ff">
+<script src="/language.js"></script>
+<title>Secret Santa</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-1 -1 11 11' shape-rendering='crispEdges'%3E%3Cpath fill='%23ff8d7d' d='M-1-1h11v11H-1z'/%3E%3Cpath fill='%231b1726' d='M1 0h2v1H1zM6 0h2v1H6zM2 1h2v1H2zM5 1h2v1H5zM0 2h9v3H0zM1 5h3v4H1zM5 5h3v4H5z'/%3E%3C/svg%3E">
+<link rel="preload" href="../design/fonts/bricolage-display.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<main id="app">
+  <div class="screen">
+    <p class="sr" role="status">Loading</p>
+    <div class="stage" aria-hidden="true"><i class="sprite penguin idle"></i></div>
+    <div class="snow"><noscript>This page needs JavaScript. Turn it on and reload.<br><span lang="el">Η σελίδα χρειάζεται JavaScript. Ενεργοποίησέ την και φόρτωσέ την ξανά.</span></noscript></div>
+  </div>
+</main>
+<dialog id="dialog" aria-labelledby="dialog-title"></dialog>
+<script type="module" src="main.ts"></script>
+</body>
+</html>

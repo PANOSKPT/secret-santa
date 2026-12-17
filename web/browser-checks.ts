@@ -1,0 +1,615 @@
+import assert from 'node:assert/strict'
+import { after, afterEach, beforeEach, test } from 'node:test'
+import { db, PASSWORD, reset } from '../server/stand-ins.ts'
+import { closeSite, Visitor } from './browser-site.ts'
+
+const open: Visitor[] = []
+async function visit(...args: Parameters<typeof Visitor.open>) {
+  const visitor = await Visitor.open(...args)
+  open.push(visitor)
+  return visitor
+}
+
+beforeEach(reset)
+afterEach(async () => {
+  const problems = open.flatMap((visitor) => visitor.problems)
+  for (const visitor of open.splice(0)) await visitor.close()
+  assert.deepEqual(problems, [], 'no page errors and nothing blocked by the security policy')
+})
+after(closeSite)
+
+async function join(name: string, animal = 'bear') {
+  const friend = await visit(name)
+  await friend.type('[name=password]', PASSWORD)
+  await friend.press('Let me in')
+  await friend.press('Continue with Google')
+  await friend.sees('Who are you?')
+  await friend.page.click(`[value=${animal}]`)
+  await friend.press('That’s me')
+  return friend
+}
+
+async function joinAdmin() {
+  const admin = await join('Ada', 'reindeer')
+  await admin.sees('Names are still in the hat')
+  return admin
+}
+
+/** People who are already approved, without a browser each. Returns their ids in order. */
+async function addPeople(...names: string[]) {
+  const ids: string[] = []
+  for (const name of names) {
+    const email = `${name.replace(/\s/g, '').toLowerCase()}@example.com`
+    const { rows } = await db.query<{ id: string }>(
+      'insert into auth.users (email, google_sub) values ($1, $2) returning id', [email, `google-${email}`])
+    await db.query(
+      `insert into public.members (id, email, name, animal, status) values ($1, $2, $3, 'cat', 'approved')`,
+      [rows[0]!.id, email, name])
+    ids.push(rows[0]!.id)
+  }
+  return ids
+}
+const addRule = (a: string, b: string, type: string) => db.query('select public.save_rule($1, $2, $3)', [a, b, type])
+
+/** Draws through the admin's screens. */
+async function drawNames(admin: Visitor) {
+  await admin.press('Admin')
+  await admin.press('Draw')
+  await admin.page.locator('::-p-text(Who’s in?)').wait()
+  await admin.page.click('[data-do=askDraw]')
+  await admin.press('Start the draw')
+  await admin.sees('Draw done')
+}
+
+const matchOf = async (name: string) =>
+  (await db.query<{ name: string }>(
+    `select r.name from public.matches m join public.members g on g.id = giver join public.members r on r.id = receiver
+     where g.name = $1 and draw_id = public.current_draw()`, [name])).rows[0]!.name
+
+test('a new friend joins, gets approved and drawn, and opens the match', async () => {
+  const admin = await joinAdmin()
+  await addPeople('Ben', 'Lucy')
+  const maya = await join('Maya', 'penguin')
+  await maya.sees('Knock, knock')
+
+  await admin.press('Admin')
+  await admin.waitForText('maya@example.com')
+  await admin.press('Approve Maya')
+  await admin.waitForText('Maya is in.')
+  await maya.sees('Names are still in the hat', 30_000)
+
+  await admin.press('My gift')
+  await drawNames(admin)
+  await admin.waitForText('0 of 4 opened')
+  await maya.sees('Your match is ready', 30_000)
+
+  const receiver = await matchOf('Maya')
+  assert.ok(!maya.requests.includes('POST /api/match'), 'no match request before opening')
+  assert.ok(!(await maya.page.content()).includes(receiver), 'the match is not in the page before opening')
+
+  await maya.page.evaluate(() => scrollTo(0, 0))
+  const pull = async (distance: number) => {
+    const touch = await maya.page.touchscreen.touchStart(195, 600)
+    for (let y = 0; y < distance; y += 20) await touch.move(195, 600 - y)
+    await touch.end()
+  }
+  await pull(60)
+  await new Promise((done) => setTimeout(done, 500))
+  await maya.sees('Your match is ready')
+  assert.ok(!maya.requests.includes('POST /api/match'), 'a short pull does not open it')
+
+  await pull(400)
+  await maya.sees(receiver)
+  await maya.press('Hide it')
+  await maya.sees('Your match is ready')
+  assert.ok(!(await maya.page.content()).includes(receiver), 'hiding takes the match out of the page')
+
+  await admin.press('Draw')
+  await admin.waitForText('1 of 4 opened')
+
+  assert.ok(!maya.requests.some((request) => /admin/.test(request)), 'a member never downloads the admin code')
+  assert.ok(admin.requests.some((request) => /assets\/admin/.test(request)))
+})
+
+test('the button opens the match too, and a failure closes the curtain again', async () => {
+  const admin = await joinAdmin()
+  await addPeople('Ben', 'Lucy')
+  await drawNames(admin)
+  await admin.press('My gift')
+  await admin.sees('Your match is ready')
+  admin.offline = true
+  await admin.press('Show me')
+  await admin.waitForText('No connection')
+  await admin.sees('Your match is ready')
+  admin.offline = false
+  await admin.press('Show me')
+  await admin.sees(await matchOf('Ada'))
+})
+
+test('wrong passwords lead to a 15-minute wait', async () => {
+  const friend = await visit('Eve')
+  await friend.page.evaluate(() => {
+    const realNow = Date.now
+    Date.now = () => realNow() + ((window as any).skipped ?? 0)
+  })
+  for (let i = 0; i < 5; i++) {
+    await friend.type('[name=password]', `guess ${i}`)
+    await friend.press(i ? 'Try again' : 'Let me in')
+    await friend.sees('Nope, not that one')
+    await friend.page.waitForFunction(() => document.querySelector<HTMLInputElement>('[name=password]')?.value === '')
+  }
+  await friend.type('[name=password]', PASSWORD)
+  await friend.press('Try again')
+  await friend.sees('Too many tries')
+  assert.match(await friend.text(), /1[45]:\d\d/)
+  await friend.page.evaluate(() => ((window as any).skipped = 15 * 60 * 1000))
+  await friend.sees('What’s the secret word?')
+})
+
+test('an invite link fills in the password and leaves the address bar', async () => {
+  const friend = await visit('Maya', `/#${encodeURIComponent(PASSWORD)}`)
+  await friend.sees('What’s the secret word?')
+  assert.equal(await friend.page.$eval('[name=password]', (input) => (input as HTMLInputElement).value), PASSWORD)
+  assert.equal(new URL(friend.page.url()).hash, '')
+  await friend.press('Let me in')
+  await friend.sees('That’s the one!')
+})
+
+test('people with an account skip the password, and new ones are sent back to it', async () => {
+  await addPeople('Ben')
+  const ben = await visit('Ben')
+  await ben.press('I already have an account')
+  await ben.press('Continue with Google')
+  await ben.sees('Names are still in the hat')
+
+  const eve = await visit('Eve')
+  await eve.press('I already have an account')
+  await eve.press('Continue with Google')
+  await eve.sees('What’s the secret word?')
+  await eve.waitForText('You’re new here')
+})
+
+test('apps that block Google get told to open a real browser', async () => {
+  const userAgent = 'Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Instagram 400.0'
+  const friend = await visit('Maya', '/#secret', { userAgent })
+  await friend.sees('Open in Safari or Chrome')
+  assert.equal(new URL(friend.page.url()).hash, '#secret', 'the link still works when opened elsewhere')
+})
+
+test('settings change the name, log out and delete the account', async () => {
+  await addPeople('Ben')
+  const ben = await visit('Ben')
+  await ben.press('I already have an account')
+  await ben.press('Continue with Google')
+  await ben.press('Settings')
+  await ben.type('[name=name]', 'Benny')
+  await ben.page.click('[value=penguin]')
+  await ben.press('Save')
+  await ben.waitForText('Saved.')
+  assert.deepEqual((await db.query('select name, animal from public.members')).rows, [{ name: 'Benny', animal: 'penguin' }])
+
+  await ben.press('Log out')
+  await ben.press('I already have an account')
+  await ben.press('Continue with Google')
+  await ben.press('Settings')
+  await ben.press('Delete my account')
+  await ben.press('Keep it')
+  assert.equal((await db.query('select from auth.users')).rows.length, 1)
+  await ben.press('Delete my account')
+  await ben.page.locator('dialog .btn:not(.plain)').click()
+  await ben.sees('What’s the secret word?')
+  assert.equal((await db.query('select from auth.users')).rows.length, 0)
+})
+
+test('a name with HTML in it is shown as text', async () => {
+  const name = '<img src=x onerror=alert(1)>'
+  const admin = await joinAdmin()
+  await addPeople(name, 'Lucy')
+  await admin.press('Admin')
+  await admin.waitForText(name)
+  await admin.press('Pairs')
+  await admin.sees('Pairs')
+  await admin.press('Draw')
+  await admin.waitForText(name)
+  assert.equal(await admin.page.$('#app img'), null)
+})
+
+test('the draw explains every problem and cannot start', async () => {
+  const admin = await joinAdmin()
+  const [ben, lucy, tom] = (await addPeople('Ben', 'Lucy', 'Tom')) as [string, string, string]
+  const { id: ada } = (await db.query<{ id: string }>('select id from public.members where is_admin')).rows[0]!
+  await admin.press('Admin')
+  const problem = async (expected: string) => {
+    await admin.press('Draw')
+    await admin.waitForText(expected)
+    assert.ok(await admin.page.$eval('[data-do=askDraw]', (button) => (button as HTMLButtonElement).disabled))
+  }
+  await addRule(ben, lucy, 'force')
+  await problem('Ada and Tom would just get each other. Add 1 more or remove a forced pair.')
+  await admin.page.click(`#in-${lucy}`)
+  await admin.waitForText('Ben must match Lucy, who isn’t in.')
+  await addRule(ben, tom, 'force')
+  await problem('Ben is in two forced pairs.')
+  await db.exec('delete from public.pair_rules')
+  await addRule(ben, ada, 'block')
+  await addRule(ben, tom, 'block')
+  await problem('The blocked pairs leave no way to match everyone.')
+})
+
+test('the admin sets pairs, removes someone, changes the password and reveals the matches', async () => {
+  const admin = await joinAdmin()
+  const [ben, lucy] = (await addPeople('Ben', 'Lucy', 'Tom', 'Zoe')) as [string, string]
+  await admin.press('Admin')
+  await admin.press('Pairs')
+  await admin.sees('Pairs')
+  await admin.page.select('[name=a]', ben)
+  await admin.page.select('[name=b]', ben)
+  await admin.press('Add rule')
+  await admin.waitForText('Pick two different people.')
+  await admin.page.select('[name=b]', lucy)
+  await admin.page.click('[value=force]')
+  await admin.press('Add rule')
+  await admin.waitForText('Get each other')
+  await admin.press('My gift')
+  await drawNames(admin)
+  assert.equal(await matchOf('Ben'), 'Lucy')
+
+  await admin.press('Reveal')
+  await admin.sees('Emergency reveal')
+  await admin.press('Show all matches')
+  assert.ok(!admin.requests.includes('GET /api/admin/reveal'), 'it asks first')
+  await admin.press('Show matches')
+  await admin.sees('Every match')
+  await admin.waitForText('Ben buys for Lucy')
+  await admin.press('Hide matches')
+  await admin.sees('Emergency reveal')
+
+  await admin.press('People')
+  await admin.press('Remove Zoe')
+  await admin.press('Remove')
+  await admin.waitForText('Zoe was removed.')
+
+  await admin.press('Change')
+  await admin.type('dialog [name=password]', 'new secret')
+  await admin.press('Save')
+  await admin.waitForText('/#new%20secret')
+  assert.equal((await db.query<any>(`select public.check_password('new secret', '203.0.113.7', null) as refusal`)).rows[0].refusal, null)
+})
+
+test('the admin is told when a draw needs a redo, and can redraw', async () => {
+  const admin = await joinAdmin()
+  await addPeople('Ben', 'Lucy', 'Tom')
+  await drawNames(admin)
+  await db.exec('update public.draws set needs_redraw = true')
+  await admin.press('Draw')
+  await admin.waitForText('Draw again.')
+  const first = (await db.query<any>('select public.current_draw() as id')).rows[0].id
+  await admin.press('Draw again')
+  await admin.press('Draw 4 names')
+  await admin.press('Keep this draw')
+  await admin.press('Draw 4 names')
+  await admin.page.locator('dialog .btn:not(.plain)').click()
+  await admin.waitForText('New draw done.')
+  assert.doesNotMatch(await admin.text(), /Someone left/)
+  assert.notEqual((await db.query<any>('select public.current_draw() as id')).rows[0].id, first)
+})
+
+test('a problem replaces the note from the last action', async () => {
+  const admin = await joinAdmin()
+  const [ben, lucy] = await addPeople('Ben', 'Lucy')
+  await admin.press('Admin')
+  await admin.press('Pairs')
+  for (const result of ['Rule added.', 'already have a rule']) {
+    await admin.page.locator('[name=a]').wait()
+    await admin.page.select('[name=a]', ben!)
+    await admin.page.select('[name=b]', lucy!)
+    await admin.press('Add rule')
+    await admin.waitForText(result)
+  }
+  assert.doesNotMatch(await admin.text(), /Rule added/)
+})
+
+test('a language the site does not have is never used or kept', async () => {
+  const friend = await visit('Maya', '/', { language: 'el-GR' })
+  const languages = () => friend.page.evaluate(() => [document.documentElement.lang, localStorage.language])
+  await friend.page.evaluate(() => (window as any).setLanguage(undefined))
+  assert.deepEqual(await languages(), ['el', null])
+  await friend.page.evaluate(() => (localStorage.language = 'undefined'))
+  await friend.page.reload()
+  assert.equal((await languages())[0], 'el')
+})
+
+test('the admin sees someone new after coming back to the page', async () => {
+  const admin = await joinAdmin()
+  await admin.press('Admin')
+  await admin.sees('People')
+  await addPeople('Ben')
+  await admin.page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  await admin.waitForText('Ben')
+})
+
+test('the security policy is sent with the page', async () => {
+  const friend = await visit('Maya')
+  const { headers } = await friend.page.evaluate(async () => ({ headers: (await fetch('/')).headers.get('content-security-policy') }))
+  assert.match(headers!, /^default-src 'none'; script-src 'self' https:\/\/accounts\.google\.com\/gsi\/client https:\/\/challenges\.cloudflare\.com;/)
+})
+
+test('without a connection the site says so and recovers', async () => {
+  const friend = await visit('Maya')
+  await friend.sees('What’s the secret word?')
+  await friend.type('[name=password]', PASSWORD)
+  friend.offline = true
+  await friend.press('Let me in')
+  await friend.waitForText('No connection')
+  friend.offline = false
+  await friend.press('Let me in')
+  await friend.sees('That’s the one!')
+})
+
+test('two quick taps send one request', async () => {
+  const friend = await visit('Maya')
+  await friend.type('[name=password]', PASSWORD)
+  await friend.page.$eval('.btn', (button) => {
+    ;(button as HTMLElement).click()
+    ;(button as HTMLElement).click()
+  })
+  await friend.sees('That’s the one!')
+  assert.equal(friend.requests.filter((request) => request === 'POST /api/password').length, 1)
+})
+
+test('a waiting page asks the server nothing while hidden, and catches up when it is back', async () => {
+  const maya = await join('Maya')
+  await maya.sees('Knock, knock')
+  const setHidden = (hidden: boolean) =>
+    maya.page.evaluate((hidden) => {
+      Object.defineProperty(document, 'hidden', { configurable: true, value: hidden })
+      document.dispatchEvent(new Event('visibilitychange'))
+    }, hidden)
+  await setHidden(true)
+  await db.exec(`update public.members set status = 'approved'`)
+  const before = maya.requests.length
+  await new Promise((done) => setTimeout(done, 16_000))
+  assert.equal(maya.requests.length, before)
+  await setHidden(false)
+  await maya.sees('Names are still in the hat', 5000)
+})
+
+const languageOf = async (name: string) =>
+  (await db.query<{ language: string }>('select language from public.members where name = $1', [name])).rows[0]!.language
+const valueOf = (visitor: Visitor, selector: string) =>
+  visitor.page.$eval(selector, (input) => (input as HTMLInputElement).value)
+
+test('the site starts in the phone’s language, on the privacy page too', async () => {
+  for (const [phone, lang, heading, privacy] of [
+    ['el-GR', 'el', 'Ποιο είναι το σύνθημα;', 'Απόρρητο'],
+    ['en-GB', 'en', 'What’s the secret word?', 'Privacy'],
+    ['de-DE', 'en', 'What’s the secret word?', 'Privacy'],
+  ] as const) {
+    const friend = await visit('Maya', '/', { language: phone })
+    await friend.sees(heading)
+    assert.equal(await friend.page.$eval('html', (html) => html.lang), lang)
+    const fonts = friend.requests.filter((request) => /moderustic/.test(request)).length
+    assert.equal(fonts, lang === 'el' ? 1 : 0, 'people reading English download no Greek font')
+    await friend.page.goto(`${new URL(friend.page.url()).origin}/privacy`)
+    const shown = () => friend.page.$$eval('h1', (all) => all.filter((h1) => h1.offsetParent).map((h1) => h1.innerText).join())
+    assert.equal(await shown(), privacy)
+    assert.equal(await friend.page.title(), `${privacy} | Secret Santa`)
+  }
+})
+
+test('switching the language before login loses nothing and checks nothing again', async () => {
+  const friend = await visit('Maya', '/', { language: 'en-GB' })
+  await friend.type('[name=password]', PASSWORD)
+  await friend.press('Ελληνικά')
+  await friend.sees('Ποιο είναι το σύνθημα;')
+  assert.equal(await valueOf(friend, '[name=password]'), PASSWORD)
+  assert.equal(await friend.page.evaluate(() => document.activeElement?.textContent), 'Ελληνικά')
+  await friend.press('English')
+  await friend.sees('What’s the secret word?')
+  assert.equal(await valueOf(friend, '[name=password]'), PASSWORD)
+
+  await friend.press('Let me in')
+  await friend.press('Continue with Google')
+  await friend.sees('Who are you?')
+  assert.equal(await languageOf('Maya'), 'en')
+
+  const giannis = await visit('Giannis', '/', { language: 'en-GB' })
+  await giannis.type('[name=password]', PASSWORD)
+  await giannis.press('Let me in')
+  await giannis.sees('That’s the one!')
+  await giannis.press('Ελληνικά')
+  await giannis.sees('Αυτό είναι!')
+  await giannis.press('Συνέχεια με Google')
+  await giannis.sees('Πώς σε λένε;')
+  assert.equal(await languageOf('Giannis'), 'el')
+  assert.equal(giannis.requests.filter((request) => request === 'POST /api/password').length, 1)
+  await giannis.page.reload()
+  await giannis.sees('Πώς σε λένε;')
+})
+
+test('a language chosen in settings applies at once and follows the account to another phone', async () => {
+  await addPeople('Ben')
+  const ben = await visit('Ben', '/', { language: 'en-GB' })
+  await ben.press('I already have an account')
+  await ben.press('Continue with Google')
+  await ben.press('Settings')
+  await ben.type('[name=name]', 'Βαγγέλης')
+  await ben.page.click('[value=bear]')
+  await ben.press('Ελληνικά')
+  await ben.sees('Ρυθμίσεις')
+  assert.equal(await valueOf(ben, '[name=name]'), 'Βαγγέλης')
+  assert.equal(await ben.page.$eval('.lineup .excited', (animal) => animal.classList.contains('bear')), true)
+  assert.equal(await languageOf('Ben'), 'el', 'the language is saved, and the unsaved name is not')
+
+  const otherPhone = await visit('Ben', '/', { language: 'en-GB' })
+  await otherPhone.press('I already have an account')
+  await otherPhone.press('Continue with Google')
+  await otherPhone.sees('Τα χαρτάκια είναι ακόμα στο καπέλο')
+
+  ben.offline = true
+  await ben.press('English')
+  await ben.waitForText('Δεν υπάρχει σύνδεση.')
+  await ben.sees('Ρυθμίσεις')
+  ben.offline = false
+  await ben.press('English')
+  await ben.sees('Settings')
+  assert.equal(await languageOf('Ben'), 'en')
+})
+
+test('an empty field is explained in the language of the page', async () => {
+  const friend = await visit('Maya', '/', { language: 'el' })
+  await friend.press('Άνοιξέ μου')
+  const message = () => friend.page.$eval('[name=password]', (input) => (input as HTMLInputElement).validationMessage)
+  assert.equal(await message(), 'Γράψε τον κωδικό της παρέας')
+  await friend.type('[name=password]', PASSWORD)
+  assert.equal(await message(), '')
+  await friend.press('Άνοιξέ μου')
+  await friend.sees('Αυτό είναι!')
+})
+
+test('with a mouse or keyboard the curtain opens without swiping', async () => {
+  const admin = await joinAdmin()
+  await addPeople('Ben', 'Lucy')
+  await drawNames(admin)
+  await admin.press('My gift')
+  await admin.waitForText('Swipe up')
+
+  const ben = await visit('Ben', '/', { width: 1366, height: 768, touch: false })
+  await ben.press('I already have an account')
+  await ben.press('Continue with Google')
+  await ben.sees('Your match is ready')
+  assert.match(await ben.text(), /Or drag the curtain up/)
+  assert.doesNotMatch(await ben.text(), /Swipe/)
+  const { mouse, keyboard } = ben.page
+  const drag = async (button: 'left' | 'right') => {
+    await mouse.move(300, 300)
+    await mouse.down({ button })
+    await mouse.move(300, 20, { steps: 5 })
+    await mouse.up({ button })
+  }
+  await drag('right')
+  await ben.sees('Your match is ready')
+  await drag('left')
+  await ben.sees(await matchOf('Ben'))
+  await keyboard.press('Tab')
+  await keyboard.press('Enter')
+  await ben.sees('Your match is ready')
+  await keyboard.press('Tab')
+  await keyboard.press('Enter')
+  await ben.sees(await matchOf('Ben'))
+})
+
+let misfits: string[] = []
+const SIZES = [[360, 600], [390, 844], [844, 390], [820, 1180], [1366, 768], [1920, 1080]] as const
+
+/** Looks for anything too wide, cut off, covered or out of reach on the current screen, at every size. */
+async function fits(visitor: Visitor, screen: string) {
+  const { page } = visitor
+  const { hasTouch, isMobile } = page.viewport()!
+  for (const [width, height] of SIZES) {
+    await page.setViewport({ width, height, hasTouch, isMobile })
+    const wrong = await page.evaluate(() => {
+      const found: string[] = []
+      const root = document.querySelector('dialog[open]') ?? document.querySelector('.curtain') ?? document.getElementById('app')!
+      const shown = (selector: string) => [...root.querySelectorAll<HTMLElement>(selector)].filter((el) => el.offsetParent)
+      const name = (el: Element) => `${el.tagName} "${(el.textContent?.trim() || el.getAttribute('name') || el.className).slice(0, 30)}"`
+      if (document.documentElement.scrollWidth > innerWidth) found.push('the page scrolls sideways')
+      for (const el of shown('h1, h2, p, a, button, input, select, label, li, .lineup :is(.sprite, span), .meter')) {
+        const { left, right } = el.getBoundingClientRect()
+        if (left < 0 || right > innerWidth + 0.5) found.push(`${name(el)} is outside the screen`)
+        if (!el.matches('input, select, .round, .lineup *') && el.scrollWidth > el.clientWidth + 1) found.push(`${name(el)} is cut off`)
+      }
+      for (const el of shown('a, button, input:not([type=radio]), select, label')) {
+        el.scrollIntoView({ block: 'center' })
+        const { left, top, width, height } = el.getBoundingClientRect()
+        const there = document.elementFromPoint(left + width / 2, top + height / 2)
+        if (!there || !(el.contains(there) || there.contains(el) && there.closest('label'))) found.push(`${name(el)} cannot be reached`)
+      }
+      const animals = shown('.stage .sprite, .lineup .sprite').map((el) => el.getBoundingClientRect())
+      for (const el of shown('h1, .sky p, .snow p, .btn, .link, .field, .tabs button')) {
+        const text = document.createRange()
+        text.selectNodeContents(el)
+        for (const box of [...(el.matches('.btn, .field') ? [el.getBoundingClientRect()] : text.getClientRects())]) {
+          for (const animal of animals) {
+            const edge = animal.width * 0.15 // The pictures have empty edges.
+            if (box.right > animal.left + edge && box.left < animal.right - edge && box.bottom > animal.top + edge && box.top < animal.bottom - edge / 4) {
+              found.push(`${name(el)} is under an animal`)
+            }
+          }
+        }
+      }
+      return [...new Set(found)]
+    })
+    misfits.push(...wrong.map((problem) => `${screen} at ${width}x${height}: ${problem}`))
+  }
+}
+
+for (const language of ['en', 'el'] as const) {
+  test(`every screen fits every size, with long names, in ${language}`, async () => {
+    misfits = []
+    const [LONG, LONGER] = ['Κωνσταντίνος-Αλέξανδρος Παπαδόπουλος', 'Παναγιώτα Χατζηγεωργίου']
+    const button = '.snow .btn'
+    const reaches = (visitor: Visitor, screen: string) =>
+      visitor.page.waitForFunction((screen) => document.getElementById('app')!.dataset.screen === screen, { timeout: 15_000 }, screen)
+    const press = async (visitor: Visitor, selector: string, screen: string) => {
+      await visitor.page.locator(selector).click()
+      await reaches(visitor, screen)
+      await visitor.page.waitForFunction(() => !document.querySelector('[aria-busy]'))
+      await fits(visitor, screen)
+    }
+    const signIn = async (visitor: Visitor) => {
+      await visitor.type('[name=password]', PASSWORD)
+      await press(visitor, button, 'google')
+      await press(visitor, '#google.ready button', 'profile')
+    }
+    const dialog = async (visitor: Visitor, selector: string) => {
+      await visitor.page.locator(selector).click()
+      await visitor.page.waitForSelector('dialog[open]')
+      await fits(visitor, `the dialog of ${selector}`)
+      await visitor.page.keyboard.press('Escape')
+    }
+
+    const friend = await visit('Maya', '/', { language })
+    await reaches(friend, 'password')
+    await fits(friend, 'password')
+    await friend.type('[name=password]', 'a wrong one')
+    await press(friend, button, 'wrong')
+    await signIn(friend)
+    await friend.type('[name=name]', LONGER)
+    await press(friend, button, 'approval')
+
+    const admin = await visit('Ada', '/', { language, touch: false })
+    await signIn(admin)
+    await press(admin, button, 'waiting')
+    await press(admin, '[data-do=admin]', 'admin-people')
+    await press(admin, '[data-do=approve]', 'admin-people')
+    const [long, , ben] = await addPeople(LONG, 'Ελευθερία', 'Ben', 'Lucy')
+    await addRule(long!, ben!, 'block')
+    await press(admin, '[data-id=people]', 'admin-people')
+    await dialog(admin, `[data-do=askRemove][data-id="${long}"]`)
+    await dialog(admin, '[data-do=askPassword]')
+    await press(admin, '[data-id=pairs]', 'admin-pairs')
+    await press(admin, '[data-id=draw]', 'admin-draw')
+    await dialog(admin, '[data-do=askDraw]')
+    await admin.page.click('[data-do=askDraw]')
+    await press(admin, 'dialog .btn', 'admin-draw')
+    await press(admin, '[data-id=reveal]', 'admin-reveal')
+    await admin.page.click('[data-do=askReveal]')
+    await admin.page.locator('dialog .btn').click()
+    await admin.page.waitForSelector('.match')
+    await fits(admin, 'every match')
+
+    const friendId = (await db.query<{ id: string }>('select id from public.members where name = $1', [LONGER])).rows[0]!.id
+    await db.query('update public.members set name = $1 where id = (select receiver from public.matches where giver = $2)', [LONG, friendId])
+    await friend.page.reload()
+    await reaches(friend, 'curtain')
+    await fits(friend, 'curtain')
+    await press(friend, '[data-do=open]', 'match')
+    await press(friend, '[data-do=settings]', 'settings')
+    await dialog(friend, '[data-do=askDelete]')
+
+    const reader = await visit('Maya', '/privacy', { language })
+    await fits(reader, 'privacy')
+    assert.deepEqual(misfits, [])
+  })
+}

@@ -16,6 +16,8 @@ Do this once for the test project and once for the real one. Setting names are i
 6. **Cloudflare protection:** turn on Bot Fight Mode for the domain. `wrangler.jsonc` already limits each visitor and keeps the site off `workers.dev`, which would bypass this.
 7. **Deploy:** build the site into `dist`, then run `npx wrangler deploy`.
 
+Each person's language, `en` or `el`, is in `members.language`. Emails should use it. Run `20261217000003_language.sql` before deploying a Worker that sends it.
+
 ## Checked on the real Supabase project, 2026-12-17
 
 A stranger signing up directly is refused with 403, members and the public key cannot read other people's data, logout ends the login, 40 wrong passwords at once count 5, and 10 redraws at once leave one current draw.

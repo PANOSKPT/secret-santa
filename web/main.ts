@@ -1,0 +1,360 @@
+import { api, Problem, type Animal, type Match, type Me } from './api.ts'
+import { humanToken, isInAppBrowser, showGoogleButton, startHumanCheck } from './outside.ts'
+import {
+  actions,
+  ask,
+  bar,
+  currentScreen,
+  head,
+  html,
+  icon,
+  isBusy,
+  languageSwitch,
+  note,
+  problemBox,
+  redraw,
+  run,
+  scene,
+  show,
+  sprite,
+  stage,
+  state,
+  textIn,
+  type Html,
+} from './ui.ts'
+import { language, words, type Language } from './words.ts'
+
+const WAIT_MS = 15 * 60 * 1000
+const CHECK_EVERY_MS = 15 * 1000
+
+/** From an invite link, which can carry it after the #. Browsers never send that part to a server. */
+let invited = ''
+/** The group password once the server has accepted it. Kept only in memory, because login needs it too. */
+let password = ''
+
+function setMe(me: Me | null) {
+  state.me = me
+  if (me) setLanguage(me.language)
+}
+
+/* Joining */
+
+const passwordForm = (again = false) => html`<div class="snow"><form data-do="password">
+  <label class="field ${again && 'bad'}"><span>${words().groupPassword}</span>
+  <input name="password" value="${again ? '' : invited}" autocomplete="off" autocapitalize="none" spellcheck="false" required data-invalid="${words().typePassword}" ${again && html`aria-invalid="true" aria-describedby="wrong"`}></label>
+  <div id="human"></div><button class="btn">${again ? words().tryAgain : words().letMeIn}</button></form>${haveAccount()}
+  <div class="foot"><a class="link" href="/privacy">${words().privacy}</a>${languageSwitch()}</div></div>`
+const haveAccount = () => html`<button class="link" data-do="google">${words().haveAccount}</button>`
+
+function passwordScreen(isNew = false) {
+  show('password', () => scene('sky', html`${head(words().secretWord, isNew && words().newHere)}${stage(sprite('penguin', 'idle'))}${passwordForm()}`),
+    { after: startHumanCheck })
+}
+
+function wrongScreen() {
+  password = ''
+  show('wrong', () => scene('coral', html`${head(words().wrongPassword, html`<span id="wrong">${words().wrongPasswordText}</span>`)}
+    ${stage(sprite('penguin', 'sad'))}${passwordForm(true)}`), { after: startHumanCheck })
+}
+
+function lockedScreen() {
+  password = ''
+  const until = Date.now() + WAIT_MS
+  show('locked', () => scene('lilac', html`<div class="sky"><h1 tabindex="-1">${words().tooManyTries}</h1><p>${words().tooManyTriesText}</p>
+    <p class="big" id="clock" role="timer"></p></div>${stage(sprite('penguin', 'sleepy'))}
+    <div class="snow"><p>${words().askForPassword}</p>${haveAccount()}${languageSwitch()}</div>`), { after: () => countDown(until) })
+}
+
+function countDown(until: number) {
+  const clock = document.getElementById('clock')!
+  const tick = () => {
+    if (!clock.isConnected) return clearInterval(timer)
+    const left = Math.ceil((until - Date.now()) / 1000)
+    if (left <= 0) return passwordScreen()
+    clock.textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`
+  }
+  const timer = setInterval(tick, 1000)
+  tick()
+}
+
+const googleScreen = (problem?: Problem) =>
+  showGoogleScreen(() => html`<button class="btn" disabled>${words().loading}</button>`, problem, loadGoogleButton)
+
+async function loadGoogleButton() {
+  if (password) startHumanCheck()
+  const box = document.getElementById('google')!
+  try {
+    // Nothing else can be pressed while a login runs, because a second one would fail.
+    await showGoogleButton(box, (idToken) => void run(box, () => login(idToken)))
+  } catch (error) {
+    if (box.isConnected) showGoogleScreen(() => html`<button class="btn" data-do="google">${words().tryAgain}</button>`, error as Problem)
+  }
+}
+
+function showGoogleScreen(button: () => Html, problem?: Problem, after?: () => void) {
+  const title = () =>
+    password ? head(words().rightPassword, words().rightPasswordText) : head(words().welcomeBack, words().welcomeBackText)
+  show('google', () => scene(problem ? 'coral' : 'lime', html`${title()}${stage(sprite('penguin', problem ? 'sad' : 'excited'))}
+    <div class="snow">${problem && problemBox(problem.text)}<div id="human"></div><div id="google">${button()}</div>
+    ${!password && html`<button class="link" data-do="newHere">${words().imNew}</button>`}${languageSwitch()}</div>`), { after })
+}
+
+async function login(idToken: string) {
+  const box = document.getElementById('google')
+  if (!box) return
+  box.className = ''
+  box.innerHTML = html`<button class="btn" disabled>${words().loggingIn}</button>`.text
+  try {
+    await api('POST /api/login', { idToken, language: language(), ...(password && { password, turnstile: await humanToken() }) })
+    setMe(await api<Me>('GET /api/me'))
+    password = ''
+    home()
+  } catch (error) {
+    const problem = error instanceof Problem ? error : new Problem('server-error')
+    if (problem.code === 'password-needed') passwordScreen(true)
+    else if (!passwordRefused(problem)) googleScreen(problem)
+  }
+}
+
+function passwordRefused(error: unknown) {
+  if (!(error instanceof Problem)) return false
+  if (error.code === 'wrong-password') wrongScreen()
+  else if (error.code === 'too-many-tries') lockedScreen()
+  else return false
+  return true
+}
+
+const inAppScreen = () =>
+  show('in-app', () => scene('coral', html`${head(words().openInBrowser, words().openInBrowserText)}
+    ${stage(sprite('penguin', 'sad'))}<div class="snow"><p>${words().openInBrowserHow}</p>${languageSwitch()}</div>`))
+
+/* Name and animal */
+
+const animals: Animal[] = ['cat', 'reindeer', 'penguin', 'bear']
+const profileFields = (me: Me) => html`<fieldset><legend class="sr">${words().pickAnimal}</legend><div class="lineup">
+  ${animals.map((animal) => {
+    const picked = animal === (me.animal ?? 'cat')
+    return html`<label><input type="radio" name="animal" value="${animal}" ${picked && html`checked`}>
+      ${sprite(animal, picked ? 'excited' : 'idle still')}<span>${words().animals[animal]}</span></label>`
+  })}</div></fieldset>
+  <label class="field"><span>${words().yourName}</span><input name="name" value="${me.name}" maxlength="40" pattern=".*\\S.*" data-invalid="${words().typeName}" autocomplete="name" required></label>`
+
+document.addEventListener('change', ({ target }) => {
+  if (!(target instanceof HTMLInputElement) || target.name !== 'animal') return
+  for (const el of document.querySelectorAll('.lineup .sprite')) {
+    const picked = el.classList.contains(target.value)
+    el.classList.toggle('excited', picked)
+    el.classList.toggle('idle', !picked)
+    el.classList.toggle('still', !picked)
+  }
+})
+
+async function saveProfile(form: HTMLElement) {
+  const saved = await api<Match>('PATCH /api/me', { name: textIn(form, 'name'), animal: textIn(form, 'animal') })
+  state.me = { ...state.me!, ...saved }
+}
+
+const profileScreen = (me: Me) =>
+  show('profile', () => scene('orange', html`${head(words().whoAreYou, words().whoAreYouText)}${stage(html``, 'empty')}
+    <div class="snow"><form data-do="profile">${profileFields(me)}<button class="btn">${words().thatsMe}</button></form></div>`))
+
+function settingsScreen(saved = false) {
+  const me = state.me!
+  show('settings', () => scene('lilac', html`<div class="bar"><button class="round" data-do="home" aria-label="${words().back}">${icon('back')}</button></div>
+    ${head(words().settings)}${stage(html``, 'empty')}
+    <div class="snow"><form data-do="saveSettings">${profileFields(me)}<button class="btn">${words().save}</button></form>${saved && note(words().saved)}
+    ${languageSwitch()}
+    <button class="btn plain" data-do="logout">${words().logOut}</button>
+    ${me.isAdmin ? html`<p>${words().adminStays}</p>` : html`<button class="link" data-do="askDelete">${words().deleteAccount}</button>`}</div>`), { keep: saved })
+}
+
+/* Waiting */
+
+const approvalScreen = (me: Me) =>
+  show('approval', () => scene('mint', html`${head(words().knockKnock, words().knockKnockText)}${stage(sprite(me.animal, 'idle'))}
+    <div class="snow"><button class="link" data-do="logout">${words().wrongAccount}</button></div>`))
+
+const waitingScreen = () =>
+  show('waiting', () => scene('night', html`${bar()}<div class="sky night"><h1 tabindex="-1">${words().inTheHat}</h1><p>${words().inTheHatText}</p></div>
+    ${stage(html`${sprite('reindeer', 'sleepy')}${sprite('cat', 'sleepy', 'late')}${sprite('penguin', 'sleepy', 'later')}${sprite('bear', 'sleepy', 'late')}`, 'crowd')}
+    <div class="snow"><p>${words().sleepWell}</p></div>`, 'dim'))
+
+/* The match. It is fetched when the curtain opens and is in the page only while it is showing. */
+
+const matchScene = (title: Html, animal: Animal | null) => scene('yellow', html`${bar()}
+  <div class="sky">${title}</div>${stage(html`${sprite(animal, 'excited')}<i class="prop"></i>`)}
+  <div class="snow"><button class="btn" data-do="home">${words().hideIt}</button></div>`)
+
+function matchScreen({ name, animal }: Match) {
+  const longestWord = Math.max(...name.split(/[\s-]/).map((word) => word.length))
+  show('match', () => matchScene(html`<h1 tabindex="-1" class="name ${name.length > 8 && 'long'}" style="--letters:${longestWord + 1}">
+    <span class="lead">${words().buyingFor}</span>${name}</h1>`, animal))
+}
+
+function curtainScreen(me: Me) {
+  show('curtain', () => html`<div class="curtain">${scene('pink', html`${bar()}${head(words().matchReady)}${stage(sprite(me.animal, 'excited'))}
+      <div class="snow"><p class="hint">${icon('up', 27)}<span class="touch">${words().swipeUp}</span><span class="mouse">${words().orDrag}</span></p><button class="btn" data-do="open">${words().showMe}</button></div>`)}</div>
+    <div class="screen behind" inert>${matchScene(html`<h1><span class="lead">${words().buyingFor}</span></h1>`, null)}</div>`, { after: letCurtainSlide })
+}
+
+function letCurtainSlide() {
+  const curtain = document.querySelector<HTMLElement>('.curtain')!
+  const distance = curtain.offsetHeight * 0.6
+  let from: number | undefined
+  const pulled = (event: PointerEvent) => Math.min(distance, Math.max(0, from! - event.clientY))
+  const letGo = () => {
+    from = undefined
+    curtain.classList.remove('dragging')
+    curtain.style.transform = ''
+  }
+  curtain.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0 || isBusy() || (event.target as Element).closest('button')) return
+    from = event.clientY
+    curtain.setPointerCapture(event.pointerId)
+    curtain.classList.add('dragging')
+  })
+  curtain.addEventListener('pointermove', (event) => {
+    if (from !== undefined) curtain.style.transform = `translateY(${-pulled(event)}px)`
+  })
+  curtain.addEventListener('pointercancel', letGo)
+  curtain.addEventListener('pointerup', (event) => {
+    if (from === undefined) return
+    const farEnough = pulled(event) > distance * 0.35
+    letGo()
+    if (farEnough) run(curtain.querySelector<HTMLElement>('[data-do=open]')!, openCurtain)
+  })
+}
+
+async function openCurtain() {
+  const curtain = document.querySelector<HTMLElement>('.curtain')!
+  const slideMs = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 380
+  curtain.style.transform = 'translateY(-105%)'
+  try {
+    const [match] = await Promise.all([api<Match>('POST /api/match'), new Promise((done) => setTimeout(done, slideMs))])
+    state.me = { ...state.me!, match: 'opened' }
+    matchScreen(match)
+  } catch (error) {
+    curtain.style.transform = ''
+    throw error
+  }
+}
+
+/* Which page is next, and keeping it up to date */
+
+function home() {
+  const { me } = state
+  if (!me) isInAppBrowser() ? inAppScreen() : passwordScreen()
+  else if (!me.animal) profileScreen(me)
+  else if (me.status === 'pending') approvalScreen(me)
+  else if (!me.match) waitingScreen()
+  else curtainScreen(me)
+}
+
+async function refresh() {
+  const before = state.me
+  if (!before || isBusy()) return
+  let now: Me | null
+  try {
+    now = await api<Me>('GET /api/me')
+  } catch (error) {
+    if (!(error instanceof Problem) || error.code !== 'logged-out') return // The next check may work.
+    now = null
+  }
+  // Something the person did meanwhile is newer than this answer.
+  if (isBusy() || state.me !== before || JSON.stringify(now) === JSON.stringify(before)) return
+  setMe(now)
+  if (!now || ['approval', 'waiting', 'curtain', 'match'].includes(currentScreen()!)) home()
+}
+setInterval(() => {
+  if (!document.hidden && ['approval', 'waiting'].includes(currentScreen()!)) refresh()
+}, CHECK_EVERY_MS)
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) refresh()
+})
+
+async function start() {
+  try {
+    setMe(await api<Me>('GET /api/me'))
+  } catch (error) {
+    if ((error as Problem).code !== 'logged-out') {
+      return show('broken', () => scene('coral', html`${head(words().didntWork, (error as Problem).text)}${stage(sprite('penguin', 'sad'))}
+        <div class="snow"><button class="btn" data-do="start">${words().tryAgain}</button>${languageSwitch()}</div>`))
+    }
+  }
+  home()
+}
+
+Object.assign(actions, {
+  start,
+  home,
+  settings: () => settingsScreen(),
+  google: () => googleScreen(),
+  newHere: () => passwordScreen(),
+  open: openCurtain,
+
+  async password(form: HTMLElement) {
+    const typed = textIn(form, 'password')
+    try {
+      await api('POST /api/password', { password: typed, turnstile: await humanToken() })
+    } catch (error) {
+      if (passwordRefused(error)) return
+      startHumanCheck()
+      throw error
+    }
+    password = typed
+    googleScreen()
+  },
+
+  async language(button: HTMLElement) {
+    const language = button.dataset.id as Language
+    if (state.me) state.me = { ...state.me, ...(await api<Partial<Me>>('PATCH /api/me', { language })) }
+    setLanguage(language)
+    redraw()
+  },
+
+  async profile(form: HTMLElement) {
+    await saveProfile(form)
+    home()
+  },
+
+  async saveSettings(form: HTMLElement) {
+    await saveProfile(form)
+    settingsScreen(true)
+  },
+
+  async logout() {
+    await api('POST /api/logout')
+    state.me = null
+    home()
+  },
+
+  askDelete: () =>
+    ask({
+      careful: true,
+      mood: 'sad',
+      title: words().deleteTitle,
+      text: state.me!.match ? words().deleteTextAfterDraw : words().deleteText,
+      yes: words().deleteAccount,
+      no: words().keepAccount,
+      async run() {
+        await api('DELETE /api/me')
+        state.me = null
+        home()
+      },
+    }),
+
+  admin: async () => (await import('./admin.ts')).openAdmin(),
+})
+
+if (location.hash && !isInAppBrowser()) {
+  try {
+    invited = decodeURIComponent(location.hash.slice(1)).trim()
+  } catch {
+    // A broken link. They can type it.
+  }
+  history.replaceState(null, '', location.pathname)
+}
+// Opening an invite link in a tab that already shows the site changes only the part after the #.
+addEventListener('hashchange', () => location.reload())
+document.querySelector('[role=status]')!.textContent = words().loading
+start()

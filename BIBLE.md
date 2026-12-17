@@ -18,17 +18,19 @@ Last updated 2026-12-17.
 - [x] Private GitHub repo
 - [x] Plan written
 - [x] Owner approves the plan
-- [ ] Stage 0: accounts and domain (Supabase and Cloudflare connected, address chosen; Google and Resend still to do)
+- [ ] Stage 0: accounts and domain (Supabase and Cloudflare connected, address chosen, Google client made but not published, Resend address added)
 - [x] Stage 1: design (the snow stage, in `design/`)
 - [x] Stage 2: database and draw (reviewed, and checked against the real Supabase project)
-- [ ] Stage 3: joining and login (in progress)
-- [ ] Stage 4: admin tab and reveal
+- [ ] Stage 3: joining and login (screens built in `web/` and tested in a browser; still needs real Google and real phones)
+- [ ] Stage 4: admin tab and reveal (screens built and tested the same way; still needs the test group of 6)
 - [ ] Stage 5: emails
 - [ ] Stage 6: launch
 
-**Next step:** build the screens, then connect Google, Turnstile and Cloudflare. See `server/README.md`.
+**Next step:** review the screens (now in English and Greek, with a PC layout), build the emails, apply `20261217000003_language.sql` to the real database, then ask the owner to put the site online for testing. The public Google client ID and Turnstile site key are in `web/config.ts`.
+The waiting page already says "You'll get an email", so do not launch before stage 5.
 The Supabase project is `Secret-Santa`, in Ireland. The database is loaded, new accounts are blocked without a join pass, and email login is off. It holds no people and no group password yet.
-The domain had no website or email on 2026-12-17. Only add records for `santa` and names under it.
+Resend sends from `santa.mphkamelathos.gr`. Its four records are in Cloudflare with the comment "Secret Santa email (Resend)".
+Google login is connected in Supabase. The Google client ID is public: `1073124669817-rkn4lj2v2lsj8mq1sm5qkvnpqorgp0d9.apps.googleusercontent.com`. The Turnstile widget `Secret Santa` exists, and its public site key is `0x4AAAAAAGzh25mTGdX0LpLV`. Google will not let the app be published until the site is online with its privacy page, `web/privacy.html`. Update that page when the site stores or shares anything new.
 
 ## Decisions
 
@@ -43,7 +45,8 @@ Chosen by the owner:
 | Pairs | Admin can block two people from drawing each other, or force two people to draw each other |
 | Deleting an account after the draw | The gap is fixed automatically and the affected people are emailed |
 | Extras | No budget and no wishlists |
-| Language | English |
+| Language | English and Greek. A switch on the first screen and in Settings. It starts in the phone's own language, and emails use the person's choice |
+| Screens | Phones first, and a real layout on PC that fills the window, with no phone frame |
 | Address | `santa.mphkamelathos.gr`. The owner already has the domain in Cloudflare |
 | Look | Cute animated pixel-art animals in winter gear, on a clean, colorful, minimal layout with an ink-trap font. Version A, the snow stage |
 
@@ -58,8 +61,12 @@ Approved with the plan: Supabase (login and database), Cloudflare (domain and ho
 5. Ask for secrets through the private secret form, never in chat. Never commit them.
 6. Ask before deploying, emailing real people, or deleting data.
 7. Run subagents at high reasoning or lower. Tell each one this computer has only 4 GB of RAM: run one heavy thing at a time (tests, browser, database) and stop it when done.
+8. Never add `Co-Authored-By: Claude` or "Generated with Claude Code" to commits or pull requests, and tell subagents the same. README.md credits Claude instead. The history was rewritten on 2026-12-17 to remove those lines.
 
 Checks: `npm run check` for types, `npm test` for tests. Node runs the TypeScript directly.
+`npm run build` puts the site in `dist`. `BROWSER=/path/to/chrome npm run test:browser` builds it and tests it in a real browser, in about 100 seconds.
+The site's words are in `web/words.ts` and `web/admin-words.ts`, English and Greek side by side. Every new word needs both.
+An invite link is the site's address, then `#` and the group password.
 
 If a push over 1 MB fails with HTTP 401, use `git -c http.postBuffer=10485760 push`.
 Server code must stay under 10 ms of computing time per request, which is Cloudflare's free limit.

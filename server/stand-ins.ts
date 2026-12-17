@@ -172,6 +172,7 @@ export class Phone {
   readonly name: string
   readonly email: string
   readonly cookies = new Map<string, string>()
+  language?: string
   ip = `2001:db8:${(++phones).toString(16)}::1`
 
   constructor(name: string) {
@@ -225,7 +226,7 @@ export class Phone {
   }
 
   async login(password?: string, claims?: object, key?: 'google' | 'stranger') {
-    return this.send('POST /api/login', { idToken: await this.googleToken(claims, key), password, turnstile: password && 'human' })
+    return this.send('POST /api/login', { idToken: await this.googleToken(claims, key), password, turnstile: password && 'human', language: this.language })
   }
 }
 let phones = 0

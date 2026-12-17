@@ -40,7 +40,7 @@ test('a new person joins with the password, waits as pending, and is approved by
   await passes(bob.tryPassword(PASSWORD))
   await passes(bob.login(PASSWORD))
   const me = (await bob.send('GET /api/me')).body
-  assert.deepEqual(me, { id: me.id, name: 'Bob', animal: null, status: 'pending', isAdmin: false, match: null })
+  assert.deepEqual(me, { id: me.id, name: 'Bob', animal: null, language: 'en', status: 'pending', isAdmin: false, match: null })
 
   await passes(ada.send('POST /api/admin/approve', { id: me.id }))
   assert.equal((await bob.send('GET /api/me')).body.status, 'approved')
@@ -228,11 +228,33 @@ test('changes sent from another site are refused', async () => {
 test('a member changes their name and animal, within limits', async () => {
   const bob = new Phone('Bob')
   await bob.login(PASSWORD)
-  assert.deepEqual((await bob.send('PATCH /api/me', { name: ' Μπάμπης ', animal: 'bear' })).body, { name: 'Μπάμπης', animal: 'bear' })
-  assert.deepEqual((await bob.send('PATCH /api/me', { animal: 'cat' })).body, { name: 'Μπάμπης', animal: 'cat' })
-  for (const bad of [{ name: ' ' }, { name: 'x'.repeat(41) }, { animal: 'wolf' }]) {
+  assert.deepEqual((await bob.send('PATCH /api/me', { name: ' Μπάμπης ', animal: 'bear' })).body, { name: 'Μπάμπης', animal: 'bear', language: 'en' })
+  assert.deepEqual((await bob.send('PATCH /api/me', { animal: 'cat' })).body, { name: 'Μπάμπης', animal: 'cat', language: 'en' })
+  for (const bad of [{ name: ' ' }, { name: 'x'.repeat(41) }, { animal: 'wolf' }, { language: 'fr' }, { language: '' }]) {
     await says(bob.send('PATCH /api/me', bad), 400, 'bad-request')
   }
+})
+
+test('a language is kept with the account, and only its owner can change it', async () => {
+  const bob = new Phone('Bob')
+  bob.language = 'el'
+  await passes(bob.login(PASSWORD))
+  const newPhone = new Phone('Bob')
+  newPhone.language = 'en'
+  await passes(newPhone.login())
+  const { id, language } = (await newPhone.send('GET /api/me')).body
+  assert.equal(language, 'el', 'a login on another phone does not change it')
+
+  const eve = new Phone('Eve')
+  eve.language = 'fr'
+  await passes(eve.login(PASSWORD))
+  assert.equal((await eve.send('GET /api/me')).body.language, 'en', 'an unknown one at login becomes English')
+  assert.equal((await eve.send('PATCH /api/me', { id, p_id: id, language: 'en' })).body.name, 'Eve')
+  await assert.rejects(asRole('authenticated', id, `update members set language = 'en'`), /permission denied/)
+  assert.equal((await bob.send('GET /api/me')).body.language, 'el')
+
+  assert.deepEqual((await bob.send('PATCH /api/me', { language: 'en' })).body, { name: 'Bob', animal: null, language: 'en' })
+  assert.equal((await newPhone.send('GET /api/me')).body.language, 'en')
 })
 
 // Privacy
@@ -262,7 +284,7 @@ test('a member asking the database directly gets their own row and match, and no
     'select draw_state()',
     'select admin_overview()',
     `select check_password('x', '1.1.1.1', 'eve@example.com')`,
-    `select add_member(auth.uid(), 'x', 'x', true)`,
+    `select add_member(auth.uid(), 'x', 'x', true, 'el')`,
     `select before_user_created('{}')`,
   ]) {
     await assert.rejects(asBob(change), /permission denied/, change)

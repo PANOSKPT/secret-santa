@@ -21,7 +21,7 @@ const routes: Record<string, Handler> = {
   },
 
   async 'POST /api/login'(visit, body, env) {
-    const { idToken, password } = body
+    const { idToken, password, language } = body
     const nonce = visit.cookie('nonce')
     const google = await readGoogleToken(idToken, nonce, env)
     const exchange = () => visit.auth('token?grant_type=id_token', { provider: 'google', id_token: idToken, nonce })
@@ -44,6 +44,7 @@ const routes: Record<string, Handler> = {
       p_email: google.email,
       p_name: google.name,
       p_is_admin: google.email === env.ADMIN_EMAIL.toLowerCase(),
+      p_language: language,
     })
     visit.saveLogin(login)
     visit.setCookie('nonce', '', 0)
@@ -59,8 +60,8 @@ const routes: Record<string, Handler> = {
 
   'GET /api/me': whoIs,
 
-  async 'PATCH /api/me'(visit, { name, animal }) {
-    return visit.asMember('update_me', { p_name: name, p_animal: animal })
+  async 'PATCH /api/me'(visit, { name, animal, language }) {
+    return visit.asMember('update_me', { p_name: name, p_animal: animal, p_language: language })
   },
 
   async 'DELETE /api/me'(visit) {
