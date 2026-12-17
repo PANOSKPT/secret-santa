@@ -1,4 +1,6 @@
 node_modules/
+PRIVATE.md
+docs/design-refs/
 dist/
 .env*
 .dev.vars*

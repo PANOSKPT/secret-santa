@@ -75,6 +75,17 @@ The emails match. They never say who your match is, because emails show on lock 
 - **Someone leaves after the draw?** The gap is fixed automatically, and the people it affects get an email. If no fix fits the rules, the admin is asked to draw again.
 - **No budgets and no wishlists.** Just a name.
 
+<details>
+<summary><b>The secret sauce</b></summary>
+
+<br>
+
+**How the draw works.** Pairs who must draw each other go first. Everyone else goes into one random loop, where each person buys for the next. That's why nobody gets themselves.
+
+**What the admin can do.** Matches are hidden from the admin too. For emergencies, like someone losing their account, the admin can open the full list. The site doesn't tell anyone when that happens, so pick an admin you trust.
+
+</details>
+
 ## Built with
 
 | Part | Made with |

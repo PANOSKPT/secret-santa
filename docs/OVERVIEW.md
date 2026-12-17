@@ -59,6 +59,7 @@ The phone never talks to Supabase or Resend. Everything goes through our server,
 |---|---|---|---|
 | Names and animals | Only their own and their match | Everyone | Everyone |
 | Email addresses | Only their own, in their Google account | Everyone | Everyone |
+| Matches | Only their own | Hidden. [The secret sauce](../README.md#the-small-print) has the details | Everything |
 | Group password | Whoever was given it | Can change it, cannot read it | Cannot read it |
 
 The database enforces the friend column by itself. A friend who found a way to ask it directly would still get only their own rows.
@@ -129,6 +130,7 @@ Current iPhones, Android phones and PCs. An iPhone needs iOS 15.4 or newer. The 
 | Resend is down or over its limit | The draw works, and the admin sees "email not sent" | Press "Send again" later |
 | Google login is down | New logins fail. People already logged in are fine | Wait |
 | Cloudflare is down, or over its daily limit | The site does not answer | Wait. The daily limit resets at 02:00 in Greece |
+| A friend lost their login | They log in with Google again | If that fails too, see [the secret sauce](../README.md#the-small-print) |
 | The group password got out | Strangers can ask to join, but see nothing until approved | Change it in the People tab |
 
 ## Where things are kept

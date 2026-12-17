@@ -1,1 +1,2 @@
 @BIBLE.md
+@PRIVATE.md

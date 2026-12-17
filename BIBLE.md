@@ -4,7 +4,7 @@ Read this first. It records what the project is, what was decided, where things 
 The full build plan is in [PLAN.md](PLAN.md). How it all works, and the limits of each service, is in [docs/OVERVIEW.md](docs/OVERVIEW.md).
 
 **Keep it current.** Whoever finishes a piece of work updates "Status" and, if a choice changed, "Decisions" in the same commit.
-Never put passwords, keys, or anyone's email address in this file.
+**This repo is public.** Never put passwords, keys, anyone's email address or other private details in it. If `PRIVATE.md` is here, read it too. It holds the private notes and is never committed.
 
 ## What it is
 
@@ -15,22 +15,24 @@ The owner is the admin and runs the draw. Some friends will not be in the room, 
 
 Last updated 2026-12-17.
 
-- [x] Private GitHub repo
+- [x] GitHub repo, public since 2026-12-17 with a cleaned history. The older, private one is `secret-santa-private`
 - [x] Plan written
 - [x] Owner approves the plan
 - [x] Stage 0: accounts and domain (all connected, the site is online, and the Google app is published)
 - [x] Stage 1: design (the snow stage, in `design/`)
 - [x] Stage 2: database and draw (reviewed, and checked against the real Supabase project)
 - [ ] Stage 3: joining and login (screens built in `web/`, reviewed, and tested in a browser; real Google login works; still needs more real phones)
-- [ ] Stage 4: admin tab and reveal (screens built and tested the same way; still needs the test group of 6)
+- [x] Stage 4: admin tab and swipe-up card (a practice draw with 3 real people worked)
 - [ ] Stage 5: emails (built, reviewed and tested with a stand-in for Resend; real emails land in Gmail's Primary tab; Apple Mail not checked)
 - [ ] Stage 6: launch
 
 **The site went online for testing on 2026-12-17** at https://santa.mphkamelathos.gr. The keys are in Cloudflare as Worker secrets. Emails use a Resend key that can only send, named `secret-santa-live-site`. The group password is set.
 The owner logged in and published the Google app. `server/daily.ts` checks every day that the database and Google login answer, and emails the admin if not.
-**Next step:** rehearse with three real people, ask the owner before clearing the practice data, then send the invite link. The public Google client ID and Turnstile site key are in `web/config.ts`.
+The practice draw with real people worked, and its data is cleared.
+**Next step:** the owner sends the invite link, approves people and starts the real draw. The public Google client ID and Turnstile site key are in `web/config.ts`.
 To update the site: apply new migrations, `npm run build`, then `npx wrangler deploy`. Secrets stay as they are.
 The Supabase project is `Secret-Santa`, in Ireland. All four migrations are applied, new accounts are blocked without a join pass, and email login is off.
+Other things run on the owner's domain. Only ever add or change records for `santa` and names under it.
 Resend sends from `santa.mphkamelathos.gr`. Its four records are in Cloudflare with the comment "Secret Santa email (Resend)".
 Google login is connected in Supabase. The Google client ID is public: `1073124669817-rkn4lj2v2lsj8mq1sm5qkvnpqorgp0d9.apps.googleusercontent.com`. The Turnstile widget `Secret Santa` exists, and its public site key is `0x4AAAAAAGzh25mTGdX0LpLV`. Google will not let the app be published until the site is online with its privacy page, `web/privacy.html`. Update that page when the site stores or shares anything new.
 
@@ -75,5 +77,5 @@ Server code must stay under 10 ms of computing time per request, which is Cloudf
 
 ## Design references
 
-
-- https://meetotty.app for animation: a small pixel otter with idle and running poses, all in one tiny image
+The pictures that guided the design are other people's work, so they are not in this repo. In short: a swipe-up card, pixel art with a mood for each screen, a cast of animals, an ink-trap font, and flat bright colors with black outlines.
+https://meetotty.app guided the animation: a small pixel otter with idle and running poses, all in one tiny image.

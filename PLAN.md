@@ -148,7 +148,7 @@ Done when:
 
 Done when a new person can join on a real iPhone and a real Android phone, is still logged in after closing the browser, and is gone from the database after deleting.
 
-### Stage 4: admin tab and reveal
+### Stage 4: admin tab and the swipe-up card
 
 
 Done when a test group of 6 goes from joining to opening matches, including one forced pair, one blocked pair and one person deleting their account afterwards.
