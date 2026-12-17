@@ -1,0 +1,41 @@
+/* <i class="sprite cat idle" style="--s:4"></i>. --s is the size of one art pixel. Whole numbers stay sharpest. */
+.sprite {
+  --s: 4; --row: 0; --n: 8;
+  display: block; flex: none;
+  width: calc(48px * var(--s)); height: calc(56px * var(--s));
+  background-size: calc(384px * var(--s)) auto;
+  background-position: 0 calc(-56px * var(--s) * var(--row));
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+}
+.sprite.cat { background-image: url(cat.png); }
+.sprite.reindeer { background-image: url(reindeer.png); }
+.sprite.penguin { background-image: url(penguin.png); }
+.sprite.bear { background-image: url(bear.png); }
+.sprite.idle { --row: 0; animation: idle 6s step-end infinite; }
+.sprite.excited { --row: 1; --n: 8; animation: strip .85s steps(var(--n)) infinite; }
+.sprite.sleepy { --row: 2; --n: 6; animation: strip 3.6s steps(var(--n)) infinite; }
+.sprite.sad { --row: 3; --n: 6; animation: strip 2.4s steps(var(--n)) infinite; }
+.sprite.still { animation: none; }
+.sprite.late { animation-delay: -1.3s; }
+.sprite.later { animation-delay: -2.6s; }
+@keyframes strip { to { background-position-x: calc(-48px * var(--s) * var(--n)); } }
+@keyframes idle {
+  0%, 32%, 55%, 86% { background-position-x: 0; }
+  12%, 92% { background-position-x: calc(-96px * var(--s)); }
+  22% { background-position-x: calc(-240px * var(--s)); }
+  40%, 49% { background-position-x: calc(-144px * var(--s)); }
+  46% { background-position-x: calc(-192px * var(--s)); }
+  66% { background-position-x: calc(-288px * var(--s)); }
+  76% { background-position-x: calc(-336px * var(--s)); }
+}
+.prop {
+  --s: 4; --col: 0;
+  display: block; flex: none;
+  width: calc(24px * var(--s)); height: calc(24px * var(--s));
+  background: url(props.png) calc(-24px * var(--s) * var(--col)) 0 / calc(72px * var(--s)) auto no-repeat;
+  image-rendering: pixelated;
+}
+.prop.tree { --col: 1; }
+.prop.snowman { --col: 2; }
+@media (prefers-reduced-motion: reduce) { .sprite { animation: none !important; } }
