@@ -6,7 +6,8 @@ alter table public.pair_rules
   add constraint pair_rules_check check (a <> b and (type = 'force' or a < b));
 
 insert into public.pair_rules (a, b, type)
-select b, a, 'force' from public.pair_rules where type = 'force';
+select b, a, 'force' from public.pair_rules where type = 'force'
+on conflict do nothing;
 
 -- A new rule replaces any rule of the other kind between the same two people.
 create or replace function public.save_rule(p_a uuid, p_b uuid, p_type text) returns void

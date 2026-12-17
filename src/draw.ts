@@ -76,6 +76,7 @@ export function repair(matches: readonly Match[], leaver: string, rules: Rules):
   ]
 }
 
+const SHUFFLES = 50
 const TRIES = 20
 const STEPS_PER_TRY = 60
 
@@ -86,6 +87,11 @@ const STEPS_PER_TRY = 60
  */
 function randomLoop(blocks: string[][], isBlocked: PairLookup): string[] | null {
   const fits = (from: string[], to: string[]) => from.at(-1) !== to[0] && !isBlocked(from.at(-1)!, to[0]!)
+  // Plain shuffles are cheap and pick every good loop equally often. They nearly always do when few people are kept apart.
+  for (let attempt = 0; attempt < SHUFFLES; attempt++) {
+    const order = shuffled([...blocks])
+    if (order.every((block, i) => fits(block, order[(i + 1) % order.length]!))) return order.flat()
+  }
   const after = blocks.map((from) => blocks.flatMap((to, j) => (fits(from, to) ? [j] : [])))
   const before = blocks.map((to) => blocks.flatMap((from, j) => (fits(from, to) ? [j] : [])))
   for (let attempt = 0; attempt < TRIES; attempt++) {
