@@ -490,12 +490,12 @@ test('a language chosen in settings applies at once and follows the account to a
 
 test('an empty field is explained in the language of the page', async () => {
   const friend = await visit('Maya', '/', { language: 'el' })
-  await friend.press('Άνοιξέ μου')
+  await friend.press('Είσοδος')
   const message = () => friend.page.$eval('[name=password]', (input) => (input as HTMLInputElement).validationMessage)
   assert.equal(await message(), 'Γράψε τον κωδικό της παρέας')
   await friend.type('[name=password]', PASSWORD)
   assert.equal(await message(), '')
-  await friend.press('Άνοιξέ μου')
+  await friend.press('Είσοδος')
   await friend.sees('Αυτό είναι!')
 })
 

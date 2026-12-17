@@ -96,7 +96,7 @@ const el: typeof en = {
   newHere: 'Είναι η πρώτη σου φορά εδώ, οπότε ξεκίνα με τον κωδικό της παρέας.',
   groupPassword: 'Κωδικός της παρέας',
   typePassword: 'Γράψε τον κωδικό της παρέας',
-  letMeIn: 'Άνοιξέ μου',
+  letMeIn: 'Είσοδος',
   haveAccount: 'Έχω ήδη λογαριασμό',
   privacy: 'Απόρρητο',
   wrongPassword: 'Μπα, δεν είναι αυτό',
