@@ -11,5 +11,5 @@
     "noEmit": true,
     "skipLibCheck": true
   },
-  "include": ["src", "server", "web"]
+  "include": ["src", "server", "web", "scripts"]
 }

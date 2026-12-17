@@ -19,6 +19,17 @@ Do this once for the test project and once for the real one. Setting names are i
 
 Each person's language, `en` or `el`, is in `members.language`. Emails use it. Run every migration before deploying the Worker that needs it.
 
+## Telling friends about an update
+
+Add an entry at the top of `web/news.ts`, in both languages. After the deploy, each friend sees it once on their home screen. Closing it is remembered on that phone only.
+To email it too, save the members from the Supabase SQL editor to a file outside the repo:
+
+```sql
+select json_agg(json_build_object('id', id, 'email', email, 'name', name, 'language', language)) from public.members;
+```
+
+`node scripts/announce.ts ~/members.json ~/preview` writes one preview per language and sends nothing. `RESEND_KEY=... node scripts/announce.ts ~/members.json --send` sends one batch. Its key comes from the entry, so Resend skips a second run within 24 hours. The script prints counts, never addresses.
+
 ## Checked on the real Supabase project, 2026-12-17
 
 A stranger signing up directly is refused with 403, members and the public key cannot read other people's data, logout ends the login, 40 wrong passwords at once count 5, and 10 redraws at once leave one current draw.

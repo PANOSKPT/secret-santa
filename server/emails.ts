@@ -1,3 +1,4 @@
+import type { News } from '../web/news.ts'
 import type { Env, Visit } from './supabase.ts'
 
 type Type = 'match-ready' | 'match-changed' | 'needs-redraw'
@@ -47,7 +48,7 @@ export async function sendEmails(visit: Visit, env: Env, site: URL) {
 }
 
 /** If an answer got lost, Resend recognizes the key and does not send the same emails again. */
-async function send(env: Env, key: string, messages: object[]) {
+export async function send(env: Pick<Env, 'RESEND_KEY'>, key: string, messages: object[]) {
   const response = await fetch('https://api.resend.com/emails/batch', {
     method: 'POST',
     headers: { authorization: `Bearer ${env.RESEND_KEY}`, 'content-type': 'application/json', 'idempotency-key': key },
@@ -66,11 +67,11 @@ export function sendAlarm(env: Env, site: URL) {
   const link = `https://supabase.com/dashboard/project/${new URL(env.SUPABASE_URL).hostname.split('.')[0]}`
   const foot = 'You get this once a day until it works again.'
   return send(env, `alarm-${new Date().toISOString().slice(0, 10)}`, [{
-    from: `Secret Santa <hello@${site.hostname}>`,
+    from: from(site),
     to: [env.ADMIN_EMAIL],
     subject: title,
     text: `${text}\n\n${link}\n\n${foot}`,
-    html: page({ language: 'en', title, text, button: 'Open Supabase', foot, link, files: `${site.origin}/email`, picture: 'penguin-sad' }),
+    html: page({ language: 'en', title, text, button: 'Open Supabase', foot, link, files: `${site.origin}/email`, pictures: ['penguin-sad'] }),
   }])
 }
 
@@ -78,7 +79,7 @@ export function message({ type: queued, email, name, animal, language, told_befo
   const type = queued === 'match-changed' && !told_before ? 'match-ready' : queued
   const { hi, foot, [type]: { title, text, button } } = words[language]
   return {
-    from: `Secret Santa <hello@${site.hostname}>`,
+    from: from(site),
     to: [email],
     subject: title,
     text: `${hi(name)}${text}\n\n${button}: ${site.origin}/\n\n${foot}`,
@@ -90,10 +91,37 @@ export function message({ type: queued, email, name, animal, language, told_befo
       foot,
       link: `${site.origin}/`,
       files: `${site.origin}/email`,
-      picture: `${animal ?? 'penguin'}-${type === 'needs-redraw' ? 'sad' : 'excited'}`,
+      pictures: [`${animal ?? 'penguin'}-${type === 'needs-redraw' ? 'sad' : 'excited'}`],
     }),
   }
 }
+
+export type Member = { email: string; name: string; language: Language }
+
+/** The newest entry of web/news.ts, with its animals cheering. It links to the site without a #, which would hold the group password. */
+export function newsMessage({ email, name, language }: Member, entry: News, site: URL) {
+  const { title, text, link } = entry[language]
+  const { foot } = words[language]
+  const hi = language === 'en' ? `Hi ${name}! ` : ''
+  return {
+    from: from(site),
+    to: [email],
+    subject: title,
+    text: `${hi}${text}\n\n${link}: ${site.origin}/\n\n${foot}`,
+    html: page({
+      language,
+      title,
+      text: escape(hi + text),
+      button: link,
+      foot,
+      link: `${site.origin}/`,
+      files: `${site.origin}/email`,
+      pictures: entry.animals.map((animal) => `${animal}-excited`),
+    }),
+  }
+}
+
+const from = (site: URL) => `Secret Santa <hello@${site.hostname}>`
 
 const escape = (text: string) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)
 
@@ -105,7 +133,13 @@ export async function sha256(text: string) {
 /* Tables and styles on each tag, because email apps ignore most other layout. It looks finished without the font and the picture. */
 const heading = `'Bricolage Display','Moderustic Greek','Trebuchet MS',Arial,sans-serif`
 const body = `Bricolage,'Moderustic Greek','Trebuchet MS',Arial,sans-serif`
-const page = (p: Record<'language' | 'title' | 'text' | 'button' | 'foot' | 'link' | 'files' | 'picture', string>) => `<!doctype html>
+type Page = Record<'language' | 'title' | 'text' | 'button' | 'foot' | 'link' | 'files', string> & { pictures: string[] }
+// One animal at 5 pixels to an art pixel, or a row of them at 3 that shrinks to fit a phone.
+const pictures = ({ files, pictures }: Page) =>
+  pictures.length === 1
+    ? `<img src="${files}/${pictures[0]}.gif" width="240" height="280" alt="" style="display:block;border:0;width:240px;height:auto;margin:0 auto -8px;">`
+    : pictures.map((picture) => `<img src="${files}/${picture}.gif" width="144" height="168" alt="" style="display:inline-block;border:0;width:144px;max-width:${Math.floor(100 / pictures.length)}%;height:auto;margin-bottom:-8px;">`).join('')
+const page = (p: Page) => `<!doctype html>
 <html lang="${p.language}">
 <head>
 <meta charset="utf-8">
@@ -130,7 +164,7 @@ const page = (p: Record<'language' | 'title' | 'text' | 'button' | 'foot' | 'lin
       ${p.text}
     </td></tr>
     <tr><td bgcolor="#7cc8ff" align="center" style="background:#7cc8ff;border-bottom:4px solid #1b1726;font-size:0;line-height:0;padding-top:8px;">
-      <img src="${p.files}/${p.picture}.gif" width="240" height="280" alt="" style="display:block;border:0;width:240px;height:auto;margin:0 auto -8px;">
+      ${pictures(p)}
     </td></tr>
     <tr><td bgcolor="#ffffff" align="center" style="background:#ffffff;padding:26px 28px 30px;">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" bgcolor="#1b1726" style="mso-padding-alt:18px 24px;background:#1b1726;border:3px solid #1b1726;border-radius:32px;">

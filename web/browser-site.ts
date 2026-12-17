@@ -4,6 +4,7 @@ import { extname } from 'node:path'
 import puppeteer, { type Page } from 'puppeteer-core'
 import { Phone } from '../server/stand-ins.ts'
 import worker from '../server/worker.ts'
+import { news } from './news.ts'
 
 // Serves dist the way Cloudflare does, with the real Worker in front of the stand-ins for Supabase and Google.
 const env = {
@@ -91,7 +92,7 @@ const fakeGoogle = `{
 /** Generous, because a small computer is slow to start. */
 const PATIENCE = 15_000
 
-type Options = { width?: number; height?: number; userAgent?: string; scale?: number; language?: string; touch?: boolean }
+type Options = { width?: number; height?: number; userAgent?: string; scale?: number; language?: string; touch?: boolean; newsSeen?: boolean }
 
 /** Someone with their own browser and Google account. */
 export class Visitor {
@@ -104,7 +105,7 @@ export class Visitor {
     this.page = page
   }
 
-  static async open(name: string, path = '/', { width = 390, height = 844, userAgent, scale = 1, language = 'en-GB', touch = true }: Options = {}) {
+  static async open(name: string, path = '/', { width = 390, height = 844, userAgent, scale = 1, language = 'en-GB', touch = true, newsSeen = true }: Options = {}) {
     const context = await browser.createBrowserContext()
     const visitor = new Visitor(await context.newPage())
     const { page, requests, problems } = visitor
@@ -115,6 +116,8 @@ export class Visitor {
     await page.setViewport({ width, height, hasTouch: touch, isMobile: touch, deviceScaleFactor: scale })
     if (userAgent) await page.setUserAgent({ userAgent })
     await page.evaluateOnNewDocument((language) => Object.defineProperty(navigator, 'languages', { value: [language, 'fr'] }), language)
+    // Only the tests of the What's new card want to see it.
+    if (newsSeen) await page.evaluateOnNewDocument((id) => { localStorage.newsSeen = id }, news[0]!.id)
     await page.exposeFunction('signInWithGoogle', (nonce: string) => new Phone(name).googleToken({ name, nonce }))
     await page.setRequestInterception(true)
     page.on('request', (request) => {

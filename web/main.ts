@@ -1,4 +1,5 @@
 import { animals, api, Problem, type Animal, type Match, type Me } from './api.ts'
+import { news } from './news.ts'
 import { humanToken, isInAppBrowser, showGoogleButton, startHumanCheck } from './outside.ts'
 import {
   actions,
@@ -26,6 +27,8 @@ import { language, words, type Language } from './words.ts'
 
 const WAIT_MS = 15 * 60 * 1000
 const CHECK_EVERY_MS = 15 * 1000
+/** The match gets a moment to itself before any news. */
+const NEWS_AFTER_MATCH_MS = 2000
 
 /** From an invite link, which can carry it after the #. Browsers never send that part to a server. */
 let invited = ''
@@ -189,6 +192,7 @@ function settingsScreen(saved = false) {
     ${head(words().settings)}${animalPicker(me)}
     <div class="snow"><form id="me" data-do="saveSettings">${nameField(me)}<button class="btn">${words().save}</button></form>${saved && note(words().saved)}
     ${languageSwitch()}
+    <button class="link" data-do="whatsNew">${words().whatsNew}</button>
     <button class="btn plain" data-do="logout">${words().logOut}</button>
     ${me.isAdmin ? html`<p>${words().adminStays}</p>` : html`<button class="link" data-do="askDelete">${words().deleteAccount}</button>`}</div>`)}${animalGrid(me)}`, { keep: saved })
 }
@@ -197,12 +201,12 @@ function settingsScreen(saved = false) {
 
 const approvalScreen = (me: Me) =>
   show('approval', () => scene('mint', html`${head(words().knockKnock, words().knockKnockText)}${stage(sprite(me.animal, 'idle'))}
-    <div class="snow"><button class="link" data-do="logout">${words().wrongAccount}</button></div>`))
+    <div class="snow"><button class="link" data-do="logout">${words().wrongAccount}</button></div>`), { after: offerNews })
 
 const waitingScreen = () =>
   show('waiting', () => scene('night', html`${bar()}<div class="sky night"><h1 tabindex="-1">${words().inTheHat}</h1><p>${words().inTheHatText}</p></div>
     ${stage(html`${sprite('reindeer', 'sleepy')}${sprite('cat', 'sleepy', 'late')}${sprite('penguin', 'sleepy', 'later')}${sprite('bear', 'sleepy', 'late')}`, 'crowd')}
-    <div class="snow"><p>${words().sleepWell}</p></div>`, 'dim'))
+    <div class="snow"><p>${words().sleepWell}</p></div>`, 'dim'), { after: offerNews })
 
 /* The match. It is fetched when the curtain opens and is in the page only while it is showing. */
 
@@ -213,7 +217,7 @@ const matchScene = (title: Html, animal: Animal | null) => scene('yellow', html`
 function matchScreen({ name, animal }: Match) {
   const longestWord = Math.max(...name.split(/[\s-]/).map((word) => word.length))
   show('match', () => matchScene(html`<h1 tabindex="-1" class="name ${name.length > 8 && 'long'}" style="--letters:${longestWord + 1}">
-    <span class="lead">${words().buyingFor}</span>${name}</h1>`, animal))
+    <span class="lead">${words().buyingFor}</span>${name}</h1>`, animal), { after: () => setTimeout(() => currentScreen() === 'match' && offerNews(), NEWS_AFTER_MATCH_MS) })
 }
 
 function curtainScreen(me: Me) {
@@ -263,6 +267,45 @@ async function openCurtain() {
     throw error
   }
 }
+
+/* What's new. The newest entry opens once on each phone, over a home screen but never over the curtain.
+   Closing it in any way remembers it on this phone. */
+
+const newsCard = document.getElementById('news') as HTMLDialogElement
+
+function seenNews() {
+  try {
+    return localStorage.newsSeen ?? ''
+  } catch {
+    return '' // This browser blocks storage, so the card comes back with each visit.
+  }
+}
+function rememberNews() {
+  try {
+    if (news[0]) localStorage.newsSeen = news[0].id
+  } catch {
+    // The same.
+  }
+}
+
+function openNews() {
+  const entry = news[0]
+  if (!entry || newsCard.open) return
+  const { title, text } = entry[language()]
+  newsCard.innerHTML = html`<header><span class="sticker" aria-hidden="true">${words().newSticker}</span>
+    <button type="button" class="round" data-do="closeNews" aria-label="${words().close}">${icon('cross')}</button>
+    <div class="cast" aria-hidden="true">${entry.animals.map((animal) => sprite(animal, 'excited'))}</div></header>
+    <div class="snow"><h2 id="news-title">${title}</h2><p id="news-text">${text}</p>
+    ${entry.action
+      ? html`<button class="btn" data-do="${entry.action.do}" autofocus>${entry.action[language()]}</button>`
+      : html`<button class="btn" data-do="closeNews" autofocus>${words().gotIt}</button>`}</div>`.text
+  newsCard.showModal()
+}
+
+const offerNews = () => news[0] && seenNews() < news[0].id && openNews()
+
+newsCard.addEventListener('close', rememberNews)
+newsCard.addEventListener('click', ({ target }) => target === newsCard && newsCard.close())
 
 /* Which page is next, and keeping it up to date */
 
@@ -340,9 +383,18 @@ Object.assign(actions, {
   pickAnimal: openPicker,
   closePicker: () => picker().close(),
 
+  whatsNew: openNews,
+  closeNews: () => newsCard.close(),
+  newAnimal() {
+    settingsScreen()
+    openPicker()
+  },
+
   async profile(form: HTMLElement) {
     if (!textIn(form, 'animal')) return openPicker()
     await saveProfile(form)
+    // They just saw every animal in the picker, so new ones are no news.
+    rememberNews()
     home()
   },
 

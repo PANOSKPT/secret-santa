@@ -13,7 +13,7 @@ The owner is the admin and runs the draw. Some friends will not be in the room, 
 
 ## Status
 
-Last updated 2026-12-17.
+Last updated 2026-12-18.
 
 - [x] GitHub repo, public since 2026-12-17 with a cleaned history. The older, private one is `secret-santa-private`
 - [x] Plan written
@@ -29,12 +29,12 @@ Last updated 2026-12-17.
 **The site went online for testing on 2026-12-17** at https://santa.mphkamelathos.gr. The keys are in Cloudflare as Worker secrets. Emails use a Resend key that can only send, named `secret-santa-live-site`. The group password is set.
 The owner logged in and published the Google app. `server/daily.ts` checks every day that the database and Google login answer, and emails the admin if not.
 The practice draw with real people worked, and its data is cleared.
-Later on 2026-12-17, not online yet: a “buys for” rule is one-way, and the admin's tabs are People, Draw and More. It needs `20261218000005_one_way_rules.sql` applied before the next deploy.
-Also not online yet: three more animals (fox, owl and bunny), and an animal picker. Tapping the big animal, or a gift for someone new, opens a grid of all seven. It needs `20261218000006_more_animals.sql` applied before the next deploy.
-Earlier on 2026-12-17: the Greek login button says "Είσοδος", on phones every title starts at the same height whether or not the screen has the top bar, and the phone's address bar takes each screen's color (`theme-color`, set in `show()` in `web/ui.ts`). All three are online.
+Also on 2026-12-17: the Greek login button says "Είσοδος", on phones every title starts at the same height whether or not the screen has the top bar, and the phone's address bar takes each screen's color (`theme-color`, set in `show()` in `web/ui.ts`). All three are online.
+On 2026-12-18 the admin changes from the day before, the three new animals and the animal picker went online, with migrations 0005 and 0006 applied (all six now).
+Not online yet: a What's new card, which friends see once on their home screen and can open again from Settings. Its entries are in `web/news.ts`. `scripts/announce.ts` emails the newest one to every member, see `server/README.md`.
 **Next step:** the owner has the invite link, and sends it, approves people and starts the real draw. The public Google client ID and Turnstile site key are in `web/config.ts`.
 To update the site: apply new migrations, `npm run build`, then `npx wrangler deploy`. Secrets stay as they are.
-The Supabase project is `Secret-Santa`, in Ireland. All four migrations are applied, new accounts are blocked without a join pass, and email login is off.
+The Supabase project is `Secret-Santa`, in Ireland. All six migrations are applied, new accounts are blocked without a join pass, and email login is off.
 Other things run on the owner's domain. Only ever add or change records for `santa` and names under it.
 Resend sends from `santa.mphkamelathos.gr`. Its four records are in Cloudflare with the comment "Secret Santa email (Resend)".
 Google login is connected in Supabase. The Google client ID is public: `1073124669817-rkn4lj2v2lsj8mq1sm5qkvnpqorgp0d9.apps.googleusercontent.com`. The Turnstile widget `Secret Santa` exists, and its public site key is `0x4AAAAAAGzh25mTGdX0LpLV`. Google will not let the app be published until the site is online with its privacy page, `web/privacy.html`. Update that page when the site stores or shares anything new.

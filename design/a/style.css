@@ -143,6 +143,27 @@ dialog .snow { --side: 24px; }
 @media (min-width: 600px) { dialog { width: 420px; margin: auto; } dialog .snow { border-radius: 0 0 32px 32px; } .animals label { width: 25%; } }
 @media (min-width: 700px) and (min-height: 700px) { dialog.picker { width: 600px; } .animals .sprite { --s: 3; } }
 
+/* what's new: the card rises with a pixel bounce, its animals pop out of the snow one by one, and the sticker wiggles */
+dialog.news { width: min(100%, 440px); }
+dialog.news[open] { animation: rise .5s step-end; }
+dialog.news[open]::backdrop { animation: fade .3s steps(3); }
+.news header { position: relative; display: flex; justify-content: center; padding-top: 56px; border-radius: 32px 32px 0 0; background: #c5ec4b; }
+.news header::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: url(../sprites/flakes.png) 0 0 / 256px auto; image-rendering: pixelated; animation: fall 14s steps(64) infinite; }
+.news header .round { position: absolute; top: 14px; right: 14px; z-index: 2; }
+.news .sticker { position: absolute; top: 20px; left: 20px; z-index: 2; padding: 5px 12px 6px; border: var(--line); border-radius: 12px; background: #ff8d7d; font: 800 20px/1 var(--display); rotate: -8deg; animation: wiggle 2.4s step-end infinite; }
+/* above the snow, and cut off at the ground, so the animals come up out of it */
+.news .cast { position: relative; z-index: 1; display: flex; justify-content: center; margin-bottom: -10px; clip-path: inset(-100vh -100vw 0); }
+.news .cast .sprite { --s: 3; margin: 0 -14px; animation: strip .85s steps(var(--n)) infinite, pop .4s step-end backwards; animation-delay: 0s, .3s; }
+.news .cast .sprite:nth-child(2) { animation-delay: -.3s, .45s; }
+.news .cast .sprite:nth-child(3) { animation-delay: -.6s, .6s; }
+@keyframes rise { 0% { translate: 0 100%; } 20% { translate: 0 40%; } 40% { translate: 0 -12px; } 60% { translate: 0 -4px; } 80% { translate: 0 0; } }
+@keyframes fade { 0% { opacity: 0; } }
+@keyframes pop { 0% { translate: 0 100%; } 25% { translate: 0 45%; } 50% { translate: 0 -8%; } 75% { translate: 0 -2%; } }
+@keyframes wiggle { 0%, 16% { rotate: -8deg; } 8%, 24% { rotate: 4deg; } 32% { rotate: -8deg; } }
+@media (max-width: 379px), (max-height: 700px) { .news .cast .sprite { --s: 2; margin: 0 -8px; } .news header { padding-top: 48px; } }
+@media (min-width: 700px) and (min-height: 760px) { dialog.news { width: 520px; } .news .cast .sprite { --s: 4; margin: 0 -20px; } }
+@media (prefers-reduced-motion: reduce) { dialog.news[open], dialog.news[open]::backdrop, .news header::before, .news .sticker { animation: none; } }
+
 @media (min-height: 830px) and (min-width: 380px) and (orientation: portrait) { .stage:not(.crowd) .sprite { --s: 6; } .stage .prop { margin-left: -62px; z-index: 1; } }
 @media (max-height: 800px) { .stage .sprite { --s: 4; } .stage .prop { --s: 3; margin-left: -26px; } }
 @media (max-height: 620px) { .stage .sprite, .stage.crowd .sprite { --s: 3; } .stage { min-height: 130px; } .sky { padding-top: 12px; } }

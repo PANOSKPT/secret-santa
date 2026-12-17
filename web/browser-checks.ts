@@ -600,6 +600,84 @@ test('with a mouse or keyboard the curtain opens without swiping', async () => {
   await ben.sees(await matchOf('Ben'))
 })
 
+const newsOpen = (visitor: Visitor) => visitor.page.$eval('#news', (news) => (news as HTMLDialogElement).open)
+const focusedText = (visitor: Visitor) => visitor.page.evaluate(() => document.activeElement?.textContent?.trim())
+
+async function returns(name: string, options = {}) {
+  const friend = await visit(name, '/', { newsSeen: false, ...options })
+  await friend.page.locator('[data-do=google]').click()
+  await friend.page.locator('#google.ready button').click()
+  return friend
+}
+
+test('what’s new shows once on the waiting screen, and stays closed after the X and a reload', async () => {
+  await addPeople('Ben')
+  const ben = await returns('Ben')
+  await ben.sees('Names are still in the hat')
+  await ben.page.waitForSelector('#news[open]')
+  assert.match(await ben.page.$eval('#news', (news) => news.textContent!), /Three new friends.*A fox, an owl and a bunny/s)
+  assert.equal(await focusedText(ben), 'Pick a new animal')
+  await ben.press('Close')
+  assert.equal(await newsOpen(ben), false)
+  assert.equal(await focusedText(ben), 'Names are still in the hat', 'focus goes back to the screen')
+
+  await ben.page.reload()
+  await ben.sees('Names are still in the hat')
+  await new Promise((done) => setTimeout(done, 500))
+  assert.equal(await newsOpen(ben), false)
+})
+
+test('what’s new opens the animal picker, and Settings shows it again', async () => {
+  await addPeople('Lucy')
+  await db.query(`update public.members set language = 'el'`)
+  const lucy = await returns('Lucy', { language: 'el' })
+  await lucy.page.waitForSelector('#news[open]')
+  assert.match(await lucy.page.$eval('#news', (news) => news.textContent!), /Τρία νέα ζωάκια/)
+  await lucy.press('Διάλεξε νέο ζωάκι')
+  await lucy.sees('Ρυθμίσεις')
+  await lucy.page.waitForSelector('#picker[open]')
+  assert.equal(await newsOpen(lucy), false)
+  await lucy.page.keyboard.press('Escape')
+
+  await lucy.press('Τι νέο υπάρχει')
+  await lucy.page.waitForSelector('#news[open]')
+  await lucy.page.keyboard.press('Escape')
+  assert.equal(await newsOpen(lucy), false)
+  assert.equal(await focusedText(lucy), 'Τι νέο υπάρχει')
+  await lucy.press('Πίσω')
+  await lucy.sees('Τα χαρτάκια είναι ακόμα στο καπέλο')
+  await new Promise((done) => setTimeout(done, 500))
+  assert.equal(await newsOpen(lucy), false)
+})
+
+test('what’s new never covers the curtain, and waits a moment after the match', async () => {
+  const admin = await joinAdmin()
+  await addPeople('Ben', 'Lucy')
+  await drawNames(admin)
+  const ben = await returns('Ben')
+  await ben.sees('Your match is ready')
+  await new Promise((done) => setTimeout(done, 2500))
+  assert.equal(await newsOpen(ben), false)
+  await ben.press('Show me')
+  await ben.sees(await matchOf('Ben'))
+  assert.equal(await newsOpen(ben), false)
+  await ben.page.waitForSelector('#news[open]')
+})
+
+test('someone new never gets the news, because they just picked from every animal', async () => {
+  const maya = await visit('Maya', '/', { newsSeen: false })
+  await maya.type('[name=password]', PASSWORD)
+  await maya.press('Let me in')
+  await maya.press('Continue with Google')
+  await maya.sees('Who are you?')
+  await maya.page.click('.pick')
+  await maya.page.click('[value=fox]')
+  await maya.press('That’s me')
+  await maya.sees('Knock, knock')
+  await new Promise((done) => setTimeout(done, 500))
+  assert.equal(await newsOpen(maya), false)
+})
+
 let misfits: string[] = []
 const SIZES = [[360, 600], [390, 844], [844, 390], [820, 1180], [1366, 768], [1920, 1080]] as const
 
@@ -666,6 +744,8 @@ for (const language of ['en', 'el'] as const) {
     const dialog = async (visitor: Visitor, selector: string) => {
       await visitor.page.locator(selector).click()
       await visitor.page.waitForSelector('dialog[open]')
+      // A card that is still rising cannot be tapped yet.
+      await visitor.page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished)))
       await fits(visitor, `the dialog of ${selector}`)
       await visitor.page.keyboard.press('Escape')
     }
@@ -714,6 +794,7 @@ for (const language of ['en', 'el'] as const) {
     await press(friend, '[data-do=open]', 'match')
     await press(friend, '[data-do=settings]', 'settings')
     await dialog(friend, '[data-do=askDelete]')
+    await dialog(friend, '[data-do=whatsNew]')
 
     const reader = await visit('Maya', '/privacy', { language })
     await fits(reader, 'privacy')

@@ -38,7 +38,7 @@ let redrawScreen = () => {}
 export function show(name: string, draw: () => Html, { keep, after }: Options = {}) {
   redrawScreen = () => show(name, draw, { keep: true, after })
   const focusedId = keep && document.activeElement?.id
-  dialog.close()
+  for (const open of document.querySelectorAll<HTMLDialogElement>('body > dialog')) open.close()
   app.dataset.screen = name
   app.innerHTML = draw().text
   // The phone's browser bar takes the screen's sky color.
