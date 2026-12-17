@@ -188,6 +188,7 @@ dialog.news[open]::backdrop { animation: fade .3s steps(3); }
 /* Wider than a phone held upright. Admin pages put lists in columns. */
 @media (min-width: 700px) {
   .long { --side: max(28px, 50% - 600px); }
+  .long.reading { --side: max(28px, 50% - 280px); } /* the Updates page: one centered column of cards */
   .long .top { justify-content: flex-start; gap: 20px; margin-top: -20px; }
   .long .top h1 { font-size: 60px; }
   .long .top .sprite { --s: 3; }

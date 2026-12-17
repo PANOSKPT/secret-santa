@@ -322,7 +322,7 @@ function updatesScreen() {
       return html`<li class="news" style="--i:${i}"><article aria-labelledby="update-${entry.id}"><header>${i === 0 && fresh && sticker()}${cast(entry)}</header>
         <div class="snow"><time datetime="${entry.id}">${day.format(new Date(`${entry.id}T12:00`))}</time>
         <h2 id="update-${entry.id}">${title}</h2><p>${text}</p>${newsAction(entry)}</div></article></li>`
-    })}</ol></div>`, 'long')
+    })}</ol></div>`, 'long reading')
   })
 }
 
