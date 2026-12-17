@@ -77,7 +77,7 @@ test('--send sends one batch with a key from the entry, so a second run emails n
 test('the script refuses to send without a key, and a failed send says so', async () => {
   await assert.rejects(run(['--send']), /Set RESEND_KEY/)
   resend.isDown = true
-  await assert.rejects(run(['--send'], 're_test'), /Nothing was sent/)
+  await assert.rejects(run(['--send'], 're_test'), /did not confirm/)
   assert.equal(resend.sent.length, 0)
 })
 

@@ -25,10 +25,10 @@ Add an entry at the top of `web/news.ts`, in both languages. After the deploy, e
 To email it too, save the members from the Supabase SQL editor to a file outside the repo:
 
 ```sql
-select json_agg(json_build_object('id', id, 'email', email, 'name', name, 'language', language)) from public.members;
+select json_agg(json_build_object('id', id, 'email', email, 'name', name, 'language', language)) from public.members where status = 'approved';
 ```
 
-`node scripts/announce.ts ~/members.json ~/preview` writes one preview per language and sends nothing. `RESEND_KEY=... node scripts/announce.ts ~/members.json --send` sends one batch. Its key comes from the entry, so Resend skips a second run within 24 hours. The script prints counts, never addresses.
+`node scripts/announce.ts ~/members.json ~/preview` writes one preview per language and sends nothing. `RESEND_KEY=... node scripts/announce.ts ~/members.json --send` sends one batch. Its key comes from the entry, so Resend skips a second run within 24 hours. After 24 hours the same run emails everyone again, and nothing records that it was sent, so send each entry once. One bad address makes Resend refuse the whole batch. The script prints counts, never addresses. Delete the member list when done.
 
 ## Checked on the real Supabase project, 2026-12-17
 

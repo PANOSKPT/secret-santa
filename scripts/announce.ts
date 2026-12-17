@@ -36,7 +36,7 @@ export async function announce(args: string[], env: { RESEND_KEY?: string; SITE?
   if (members.length > BATCH_LIMIT) throw new Error(`Resend sends at most ${BATCH_LIMIT} emails at once, and there are ${members.length}.`)
   // The same key within 24 hours makes Resend skip the batch, so running this twice emails nobody twice.
   const sent = await send({ RESEND_KEY: env.RESEND_KEY }, `news-${entry.id}`, members.map((member) => newsMessage(member, entry, site)))
-  if (!sent) throw new Error('Resend did not take the emails. Nothing was sent.')
+  if (!sent) throw new Error('Resend did not confirm the emails. Some may have gone out: check the Resend dashboard before sending again, above all after 24 hours.')
   return `Sent "${entry.id}" to ${members.length} people (${count}).`
 }
 

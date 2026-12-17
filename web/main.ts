@@ -269,7 +269,7 @@ async function openCurtain() {
 }
 
 /* What's new. The newest entry opens once on each phone, over a home screen but never over the curtain.
-   Closing it in any way remembers it on this phone. */
+   Opening it remembers it, so a screen change that closes it cannot bring it back. */
 
 const newsCard = document.getElementById('news') as HTMLDialogElement
 
@@ -300,11 +300,11 @@ function openNews() {
       ? html`<button class="btn" data-do="${entry.action.do}" autofocus>${entry.action[language()]}</button>`
       : html`<button class="btn" data-do="closeNews" autofocus>${words().gotIt}</button>`}</div>`.text
   newsCard.showModal()
+  rememberNews()
 }
 
 const offerNews = () => news[0] && seenNews() < news[0].id && openNews()
 
-newsCard.addEventListener('close', rememberNews)
 newsCard.addEventListener('click', ({ target }) => target === newsCard && newsCard.close())
 
 /* Which page is next, and keeping it up to date */
