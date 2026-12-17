@@ -31,7 +31,7 @@ The owner logged in and published the Google app. `server/daily.ts` checks every
 The practice draw with real people worked, and its data is cleared.
 Also on 2026-12-17: the Greek login button says "Είσοδος", on phones every title starts at the same height whether or not the screen has the top bar, and the phone's address bar takes each screen's color (`theme-color`, set in `show()` in `web/ui.ts`). All three are online.
 On 2026-12-18 the admin changes from the day before, the three new animals and the animal picker went online, with migrations 0005 and 0006 applied (all six now).
-Not online yet: a What's new card, which friends see once on their home screen and can open again from Settings. Its entries are in `web/news.ts`. `scripts/announce.ts` emails the newest one to every member, see `server/README.md`.
+Online since 2026-12-18: a What's new card, which friends see once per phone on their home screen and can open again from Settings. Its entries are in `web/news.ts`. `scripts/announce.ts` emails the newest one to every member, see `server/README.md`.
 **Next step:** the owner has the invite link, and sends it, approves people and starts the real draw. The public Google client ID and Turnstile site key are in `web/config.ts`.
 To update the site: apply new migrations, `npm run build`, then `npx wrangler deploy`. Secrets stay as they are.
 The Supabase project is `Secret-Santa`, in Ireland. All six migrations are applied, new accounts are blocked without a join pass, and email login is off.
