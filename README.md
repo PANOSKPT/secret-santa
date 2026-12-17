@@ -80,6 +80,8 @@ The emails match. They never say who your match is, because emails show on lock 
 
 <br>
 
+**Pairs.** The admin can keep two people apart, or have two people draw each other.
+
 **How the draw works.** Pairs who must draw each other go first. Everyone else goes into one random loop, where each person buys for the next. That's why nobody gets themselves.
 
 **What the admin can do.** Matches are hidden from the admin too. For emergencies, like someone losing their account, the admin can open the full list. The site doesn't tell anyone when that happens, so pick an admin you trust.
