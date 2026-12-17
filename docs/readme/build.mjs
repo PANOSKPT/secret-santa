@@ -102,15 +102,15 @@ function scene({ name, width, height, sky, snow, radius, dim, art, front, animal
 
 const words = (size, x, y, colour) => Object.values(title)
   .map((d, line) => `<path fill="${colour}" transform="translate(${x} ${y + line * size * 0.94})scale(${size / 1000})" d="${d}"/>`).join('');
-// Back to front: the outer two stand further up the snow.
-const crowd = (mood, x, feet, gap, scale) => [['reindeer', 0, 0], ['penguin', 2, 1.3], ['cat', 1, 2.6], ['bear', 3, 3.9]]
-  .map(([kind, place, delay]) => [kind, mood, { x: x + place * gap, feet: feet + (place % 2 ? 24 : 0), scale, delay }]);
+// Back to front: every other one stands further up the snow, by `front` pixels.
+const crowd = (mood, x, feet, gap, scale, front = 24) => [['reindeer', 0], ['penguin', 2], ['owl', 4], ['bear', 6], ['cat', 1], ['fox', 3], ['bunny', 5]]
+  .map(([kind, place], i) => [kind, mood, { x: x + place * gap, feet: feet + (place % 2 ? front : 0), scale, delay: (i % 4) * 1.3 }]);
 
 // Day for GitHub's light theme, and the site's sleeping night screen for its dark theme. Each has a tall one for phones.
 for (const [time, sky, ink, mood] of [['day', '#7cc8ff', INK, 'idle'], ['night', '#2e2a72', '#fff', 'sleepy']]) {
   const look = { sky, dim: time === 'night', radius: 48 };
-  scene({ ...look, name: `banner-${time}.svg`, width: 1280, height: 440, snow: 328, art: words(156, 62, 152, ink), animals: crowd(mood, 536, 376, 164, 5) });
-  scene({ ...look, name: `banner-${time}-phone.svg`, width: 640, height: 640, snow: 526, art: words(172, 44, 160, ink), animals: crowd(mood, 18, 572, 138, 4) });
+  scene({ ...look, name: `banner-${time}.svg`, width: 1280, height: 440, snow: 328, art: words(156, 62, 152, ink), animals: crowd(mood, 516, 384, 102, 3) });
+  scene({ ...look, name: `banner-${time}-phone.svg`, width: 640, height: 640, snow: 526, art: words(172, 44, 160, ink), animals: crowd(mood, 18, 548, 76, 3, 72) });
 }
 
 // The clear space below keeps the pictures apart when GitHub stacks them.

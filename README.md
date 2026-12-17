@@ -4,7 +4,7 @@
     <source media="(max-width: 600px) and (prefers-color-scheme:dark)" srcset="docs/readme/banner-night-phone.svg">
     <source media="(prefers-color-scheme: dark)" srcset="docs/readme/banner-night.svg">
     <source media="(max-width: 600px)" srcset="docs/readme/banner-day-phone.svg">
-    <img src="docs/readme/banner-day.svg" width="100%" alt="Secret Santa. A pixel reindeer, cat, penguin and bear in winter hats stand in the snow.">
+    <img src="docs/readme/banner-day.svg" width="100%" alt="Secret Santa. A pixel reindeer, cat, penguin, fox, owl, bunny and bear in winter hats stand in the snow.">
   </picture>
 </p>
 
@@ -25,7 +25,7 @@ It lives at [santa.mphkamelathos.gr](https://santa.mphkamelathos.gr). It's for i
   <img src="docs/readme/step-2-pick.svg" width="112" align="left" alt="The cat jumps for joy.">
   <br>
   <b>2. Pick an animal</b><br>
-  Cat, reindeer, penguin or bear. Add your name, and the admin lets you in.
+  Tap the gift and pick from seven: cat, reindeer, penguin, bear, fox, owl or bunny. Add your name, and the admin lets you in.
 </p>
 <br clear="left">
 <p>
@@ -50,7 +50,7 @@ Every screen is a small snowy scene, in English and Greek.
 <p>
   <picture>
     <source media="(max-width: 600px)" srcset="docs/readme/phones-phone.png">
-    <img src="docs/readme/phones.png" width="100%" alt="Four phone screens. Picking a name and an animal, in Greek. Names are still in the hat, with four sleeping animals. Your match is ready, in Greek. You're buying for Lucy, with a cheering reindeer and a present.">
+    <img src="docs/readme/phones.png" width="100%" alt="Four phone screens. A fox cheers after being picked, in Greek. Names are still in the hat, with four sleeping animals. Your match is ready, in Greek. You're buying for Lucy, with a cheering reindeer and a present.">
   </picture>
 </p>
 
@@ -135,4 +135,7 @@ Most of the code and design was made with [Claude](https://claude.com), directed
   <img src="design/sprites/reindeer-idle.gif" width="72" alt="Reindeer">
   <img src="design/sprites/penguin-idle.gif" width="72" alt="Penguin">
   <img src="design/sprites/bear-idle.gif" width="72" alt="Bear">
+  <img src="design/sprites/fox-idle.gif" width="72" alt="Fox">
+  <img src="design/sprites/owl-idle.gif" width="72" alt="Owl">
+  <img src="design/sprites/bunny-idle.gif" width="72" alt="Bunny">
 </p>

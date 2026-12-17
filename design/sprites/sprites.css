@@ -12,6 +12,9 @@
 .sprite.reindeer { background-image: url(reindeer.png); }
 .sprite.penguin { background-image: url(penguin.png); }
 .sprite.bear { background-image: url(bear.png); }
+.sprite.fox { background-image: url(fox.png); }
+.sprite.owl { background-image: url(owl.png); }
+.sprite.bunny { background-image: url(bunny.png); }
 .sprite.idle { --row: 0; animation: idle 6s step-end infinite; }
 .sprite.excited { --row: 1; --n: 8; animation: strip .85s steps(var(--n)) infinite; }
 .sprite.sleepy { --row: 2; --n: 6; animation: strip 3.6s steps(var(--n)) infinite; }

@@ -35,6 +35,7 @@ Never use CSS capitals, because Greek loses its accents. Greek runs longer, so c
 
 Edit the text grids in `sprites/art.mjs`, then run `node design/sprites/build.mjs`. It has no dependencies.
 Frames are 48 x 56. Rows are idle 8, excited 8, sleepy 6, sad 6. `sprites.css` plays them, and reduced motion holds the first frame.
+The cast is a cat, reindeer, penguin, bear, fox, owl and bunny. Each wears its own hat and scarf colors. The bunny's ears go over its hat.
 Each animal is 3.1 to 3.5 KB, and each GIF is 14 to 23 KB.
 
 ## Before real use

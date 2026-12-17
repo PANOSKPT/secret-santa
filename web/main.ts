@@ -1,4 +1,4 @@
-import { api, Problem, type Animal, type Match, type Me } from './api.ts'
+import { animals, api, Problem, type Animal, type Match, type Me } from './api.ts'
 import { humanToken, isInAppBrowser, showGoogleButton, startHumanCheck } from './outside.ts'
 import {
   actions,
@@ -128,25 +128,50 @@ const inAppScreen = () =>
   show('in-app', () => scene('coral', html`${head(words().openInBrowser, words().openInBrowserText)}
     ${stage(sprite('penguin', 'sad'))}<div class="snow"><p>${words().openInBrowserHow}</p>${languageSwitch()}</div>`))
 
-/* Name and animal */
+/* Name and animal. The big animal opens a grid of all of them. The grid sits beside the screen, and its radios join the form by its id. */
 
-const animals: Animal[] = ['cat', 'reindeer', 'penguin', 'bear']
-const profileFields = (me: Me) => html`<fieldset><legend class="sr">${words().pickAnimal}</legend><div class="lineup">
-  ${animals.map((animal) => {
-    const picked = animal === (me.animal ?? 'cat')
-    return html`<label><input type="radio" name="animal" value="${animal}" ${picked && html`checked`}>
-      ${sprite(animal, picked ? 'excited' : 'idle still')}<span>${words().animals[animal]}</span></label>`
-  })}</div></fieldset>
-  <label class="field"><span>${words().yourName}</span><input name="name" value="${me.name}" maxlength="40" pattern=".*\\S.*" data-invalid="${words().typeName}" autocomplete="name" required></label>`
+const isAnimal = (target: EventTarget | null): target is HTMLInputElement =>
+  target instanceof HTMLInputElement && target.name === 'animal'
+const picker = () => document.getElementById('picker') as HTMLDialogElement
+
+/** Someone without an animal yet sees a gift, so nobody gets one they did not pick. */
+const bigAnimal = (animal: Animal | null, mood: 'idle' | 'excited' = 'idle') => html`${animal ? sprite(animal, mood) : html`<i class="sprite gift" aria-hidden="true"></i>`}
+  ${animal && html`<span class="sr">${words().animals[animal]},</span>`} <span class="tip">${animal ? words().tapToChange : words().tapToPick}</span>`
+
+const animalPicker = (me: Me) => html`<div class="stage picking"><button type="button" class="pick" data-do="pickAnimal" aria-haspopup="dialog">${bigAnimal(me.animal)}</button></div>`
+
+const animalGrid = (me: Me) => html`<dialog class="picker" id="picker" aria-labelledby="picker-title"><div class="snow">
+  <div class="spread"><h2 id="picker-title">${words().pickAnimal}</h2><button type="button" class="round" data-do="closePicker" aria-label="${words().close}">${icon('cross')}</button></div>
+  <div class="animals" role="radiogroup" aria-labelledby="picker-title">${animals.map((animal, i) => {
+    const picked = animal === me.animal
+    return html`<label><input type="radio" name="animal" value="${animal}" form="me" ${picked && html`checked`}>
+      ${sprite(animal, picked ? 'excited' : 'idle', ['', 'late', 'later'][i % 3])}<span>${words().animals[animal]}</span></label>`
+  })}</div></div></dialog>`
+
+const nameField = (me: Me) => html`<label class="field"><span>${words().yourName}</span><input name="name" value="${me.name}" maxlength="40" pattern=".*\\S.*" data-invalid="${words().typeName}" autocomplete="name" required></label>`
+
+function openPicker() {
+  picker().showModal()
+  ;(picker().querySelector<HTMLElement>('input:checked') ?? picker().querySelector('input'))!.focus()
+}
 
 document.addEventListener('change', ({ target }) => {
-  if (!(target instanceof HTMLInputElement) || target.name !== 'animal') return
-  for (const el of document.querySelectorAll('.lineup .sprite')) {
+  if (!isAnimal(target)) return
+  document.querySelector('.pick')!.innerHTML = bigAnimal(target.value as Animal, 'excited').text
+  for (const el of picker().querySelectorAll('.sprite')) {
     const picked = el.classList.contains(target.value)
     el.classList.toggle('excited', picked)
     el.classList.toggle('idle', !picked)
-    el.classList.toggle('still', !picked)
   }
+})
+// A tap on an animal, or on the dimmed page around the grid, closes it. Arrow keys only move the pick, so Enter closes.
+document.addEventListener('click', ({ target, detail }) => {
+  if ((isAnimal(target) && detail) || target === picker()) picker().close()
+})
+document.addEventListener('keydown', (event) => {
+  if (!isAnimal(event.target) || event.key !== 'Enter') return
+  event.preventDefault()
+  picker().close()
 })
 
 async function saveProfile(form: HTMLElement) {
@@ -155,17 +180,17 @@ async function saveProfile(form: HTMLElement) {
 }
 
 const profileScreen = (me: Me) =>
-  show('profile', () => scene('orange', html`${head(words().whoAreYou, words().whoAreYouText)}${stage(html``, 'empty')}
-    <div class="snow"><form data-do="profile">${profileFields(me)}<button class="btn">${words().thatsMe}</button></form></div>`))
+  show('profile', () => html`${scene('orange', html`${head(words().whoAreYou, words().whoAreYouText)}${animalPicker(me)}
+    <div class="snow"><form id="me" data-do="profile">${nameField(me)}<button class="btn">${words().thatsMe}</button></form></div>`)}${animalGrid(me)}`)
 
 function settingsScreen(saved = false) {
   const me = state.me!
-  show('settings', () => scene('lilac', html`<div class="bar"><button class="round" data-do="home" aria-label="${words().back}">${icon('back')}</button></div>
-    ${head(words().settings)}${stage(html``, 'empty')}
-    <div class="snow"><form data-do="saveSettings">${profileFields(me)}<button class="btn">${words().save}</button></form>${saved && note(words().saved)}
+  show('settings', () => html`${scene('lilac', html`<div class="bar"><button class="round" data-do="home" aria-label="${words().back}">${icon('back')}</button></div>
+    ${head(words().settings)}${animalPicker(me)}
+    <div class="snow"><form id="me" data-do="saveSettings">${nameField(me)}<button class="btn">${words().save}</button></form>${saved && note(words().saved)}
     ${languageSwitch()}
     <button class="btn plain" data-do="logout">${words().logOut}</button>
-    ${me.isAdmin ? html`<p>${words().adminStays}</p>` : html`<button class="link" data-do="askDelete">${words().deleteAccount}</button>`}</div>`), { keep: saved })
+    ${me.isAdmin ? html`<p>${words().adminStays}</p>` : html`<button class="link" data-do="askDelete">${words().deleteAccount}</button>`}</div>`)}${animalGrid(me)}`, { keep: saved })
 }
 
 /* Waiting */
@@ -312,7 +337,11 @@ Object.assign(actions, {
     redraw()
   },
 
+  pickAnimal: openPicker,
+  closePicker: () => picker().close(),
+
   async profile(form: HTMLElement) {
+    if (!textIn(form, 'animal')) return openPicker()
     await saveProfile(form)
     home()
   },

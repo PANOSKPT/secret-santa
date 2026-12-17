@@ -3,6 +3,7 @@ import { once } from 'node:events'
 import { get, type IncomingMessage } from 'node:http'
 import { after, afterEach, beforeEach, test } from 'node:test'
 import { message } from '../server/emails.ts'
+import { animals } from './api.ts'
 import { db, PASSWORD, reset, resend } from '../server/stand-ins.ts'
 import { closeSite, site, Visitor } from './browser-site.ts'
 
@@ -27,6 +28,7 @@ async function join(name: string, animal = 'bear') {
   await friend.press('Let me in')
   await friend.press('Continue with Google')
   await friend.sees('Who are you?')
+  await friend.page.click('.pick')
   await friend.page.click(`[value=${animal}]`)
   await friend.press('That’s me')
   return friend
@@ -187,6 +189,7 @@ test('settings change the name, log out and delete the account', async () => {
   await ben.press('Continue with Google')
   await ben.press('Settings')
   await ben.type('[name=name]', 'Benny')
+  await ben.page.click('.pick')
   await ben.page.click('[value=penguin]')
   await ben.press('Save')
   await ben.waitForText('Saved.')
@@ -370,7 +373,7 @@ test('the admin sees which emails were not sent and sends them again', async () 
 
 test('the pictures and fonts in the emails are on the site', async () => {
   for (const type of ['match-ready', 'needs-redraw'] as const) {
-    for (const animal of ['cat', 'reindeer', 'penguin', 'bear', null]) {
+    for (const animal of [...animals, null]) {
       const { html } = message({ draw_id: 1, member_id: '', type, version: 1, email: '', name: '', animal, language: 'en', told_before: true }, new URL(site))
       for (const [file] of html.matchAll(/http[^")]*\/email\/[^")]+/g)) {
         const [{ headers }] = (await once(get(file, { agent: false }), 'response')) as [IncomingMessage]
@@ -474,6 +477,56 @@ test('switching the language before login loses nothing and checks nothing again
   await giannis.sees('Πώς σε λένε;')
 })
 
+const bigAnimal = (visitor: Visitor) => visitor.page.$eval('.pick .sprite', (sprite) => sprite.classList[1])
+const pickerOpen = (visitor: Visitor) => visitor.page.$eval('#picker', (picker) => (picker as HTMLDialogElement).open)
+const focused = (visitor: Visitor) => visitor.page.evaluate(() => (document.activeElement as HTMLInputElement).value)
+
+test('the animal picker opens, picks and saves with a finger or a keyboard', async () => {
+  const maya = await visit('Maya')
+  await maya.type('[name=password]', PASSWORD)
+  await maya.press('Let me in')
+  await maya.press('Continue with Google')
+  await maya.sees('Who are you?')
+  assert.equal(await bigAnimal(maya), 'gift', 'nobody is given an animal they did not pick')
+  await maya.press('That’s me')
+  await maya.page.waitForSelector('#picker[open]')
+  await maya.page.click('[value=fox]')
+  assert.equal(await pickerOpen(maya), false)
+  assert.equal(await bigAnimal(maya), 'fox')
+  await maya.press('That’s me')
+  await maya.sees('Knock, knock')
+  assert.deepEqual((await db.query('select animal from public.members')).rows, [{ animal: 'fox' }])
+
+  await addPeople('Ben')
+  const ben = await visit('Ben')
+  await ben.press('I already have an account')
+  await ben.press('Continue with Google')
+  await ben.press('Settings')
+  assert.equal(await bigAnimal(ben), 'cat')
+  await ben.page.click('.pick')
+  await ben.page.click('[value=owl]')
+  assert.equal(await pickerOpen(ben), false)
+  assert.equal(await bigAnimal(ben), 'owl')
+
+  await ben.page.focus('.pick')
+  await ben.page.keyboard.press('Enter')
+  await ben.page.waitForSelector('#picker[open]')
+  assert.equal(await focused(ben), 'owl')
+  await ben.page.keyboard.press('ArrowRight')
+  assert.equal(await pickerOpen(ben), true, 'the arrows move between animals without closing')
+  await ben.page.keyboard.press('Enter')
+  assert.equal(await pickerOpen(ben), false)
+  assert.equal(await ben.page.evaluate(() => document.activeElement!.className), 'pick')
+  assert.equal(await bigAnimal(ben), 'bunny')
+  await ben.sees('Settings')
+
+  await ben.press('Save')
+  await ben.waitForText('Saved.')
+  assert.deepEqual((await db.query(`select animal from public.members where name = 'Ben'`)).rows, [{ animal: 'bunny' }])
+  await ben.press('Back')
+  await ben.page.waitForSelector('.round .face.bunny-tint .sprite.bunny')
+})
+
 test('a language chosen in settings applies at once and follows the account to another phone', async () => {
   await addPeople('Ben')
   const ben = await visit('Ben', '/', { language: 'en-GB' })
@@ -481,11 +534,12 @@ test('a language chosen in settings applies at once and follows the account to a
   await ben.press('Continue with Google')
   await ben.press('Settings')
   await ben.type('[name=name]', 'Βαγγέλης')
+  await ben.page.click('.pick')
   await ben.page.click('[value=bear]')
   await ben.press('Ελληνικά')
   await ben.sees('Ρυθμίσεις')
   assert.equal(await valueOf(ben, '[name=name]'), 'Βαγγέλης')
-  assert.equal(await ben.page.$eval('.lineup .excited', (animal) => animal.classList.contains('bear')), true)
+  assert.equal(await bigAnimal(ben), 'bear')
   assert.equal(await languageOf('Ben'), 'el', 'the language is saved, and the unsaved name is not')
 
   const otherPhone = await visit('Ben', '/', { language: 'en-GB' })
@@ -561,10 +615,10 @@ async function fits(visitor: Visitor, screen: string) {
       const shown = (selector: string) => [...root.querySelectorAll<HTMLElement>(selector)].filter((el) => el.offsetParent)
       const name = (el: Element) => `${el.tagName} "${(el.textContent?.trim() || el.getAttribute('name') || el.className).slice(0, 30)}"`
       if (document.documentElement.scrollWidth > innerWidth) found.push('the page scrolls sideways')
-      for (const el of shown('h1, h2, p, a, button, input, select, label, li, .lineup :is(.sprite, span), .meter')) {
+      for (const el of shown('h1, h2, p, a, button, input, select, label, li, .animals :is(.sprite, span), .meter')) {
         const { left, right } = el.getBoundingClientRect()
         if (left < 0 || right > innerWidth + 0.5) found.push(`${name(el)} is outside the screen`)
-        if (!el.matches('input, select, .round, .lineup *') && el.scrollWidth > el.clientWidth + 1) found.push(`${name(el)} is cut off`)
+        if (!el.matches('input, select, .round, .pick, .animals *') && el.scrollWidth > el.clientWidth + 1) found.push(`${name(el)} is cut off`)
       }
       for (const el of shown('a, button, input:not([type=radio]), select, label')) {
         el.scrollIntoView({ block: 'center' })
@@ -572,7 +626,7 @@ async function fits(visitor: Visitor, screen: string) {
         const there = document.elementFromPoint(left + width / 2, top + height / 2)
         if (!there || !(el.contains(there) || there.contains(el) && there.closest('label'))) found.push(`${name(el)} cannot be reached`)
       }
-      const animals = shown('.stage .sprite, .lineup .sprite').map((el) => el.getBoundingClientRect())
+      const animals = shown('.stage .sprite, .animals .sprite').map((el) => el.getBoundingClientRect())
       for (const el of shown('h1, .sky p, .snow p, .btn, .link, .field, .tabs button')) {
         const text = document.createRange()
         text.selectNodeContents(el)
@@ -623,10 +677,15 @@ for (const language of ['en', 'el'] as const) {
     await press(friend, button, 'wrong')
     await signIn(friend)
     await friend.type('[name=name]', LONGER)
+    await dialog(friend, '.pick')
+    await friend.page.click('.pick')
+    await friend.page.click('[value=bunny]')
     await press(friend, button, 'approval')
 
     const admin = await visit('Ada', '/', { language, touch: false })
     await signIn(admin)
+    await admin.page.click('.pick')
+    await admin.page.click('[value=reindeer]')
     await press(admin, button, 'waiting')
     await press(admin, '[data-do=admin]', 'admin-people')
     await press(admin, '[data-do=approve]', 'admin-people')

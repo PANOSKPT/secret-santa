@@ -17,6 +17,12 @@ export const palettes = {
               h: '#ff5fa8', i: '#d63a84', j: '#ffffff', k: '#ffc4de', s: '#ff5fa8', t: '#d63a84', f: '#ffa51f', g: '#e57f00' },
   bear:     { ...base, a: '#ffffff', b: '#cfdcf2', c: '#eef4ff', d: '#b4c6e6', p: '#ffb0c4', n: '#1b1726',
               h: '#f2415a', i: '#bd2340', j: '#ffffff', k: '#dbe5f5', s: '#8b5cf6', t: '#6536d6', f: '#ffffff', g: '#cfdcf2' },
+  fox:      { ...base, a: '#f4742b', b: '#c8501a', c: '#fffaf0', m: '#eadcc9', e: '#3b2524', p: '#ff9aa6',
+              h: '#1fc2b5', i: '#0e9389', j: '#ffffff', k: '#c4efe9', s: '#1fc2b5', t: '#0e9389', f: '#4a2c26', g: '#2e1b18' },
+  owl:      { ...base, a: '#9c6440', b: '#74452a', c: '#ffedcf', d: '#c98f5c', p: '#ffaab0', n: '#ffc23a', o: '#e08a00',
+              h: '#9fd62c', i: '#6fa516', j: '#ffffff', k: '#e1f5b5', s: '#9fd62c', t: '#6fa516', f: '#ffc23a', g: '#e08a00' },
+  bunny:    { ...base, a: '#c3bdd6', b: '#9c94b7', c: '#ffffff', m: '#e2ddee', p: '#ff9ec0', n: '#ff7aa5',
+              h: '#ff8a2a', i: '#d8620c', j: '#ffffff', k: '#ffd9b0', s: '#ff8a2a', t: '#d8620c', f: '#ffffff', g: '#d6d0e6' },
 };
 
 /* ---------- heads, 32 x 23 ---------- */
@@ -117,6 +123,78 @@ export const heads = {
     ..Kbbaaaaaabbbbb
     ...KKbbbbbbbbbbb
     .....KKKKKKKKKKK`,
+  fox: half`
+    .......KKKKKKKKK
+    ....KKKaaaaaaaaa
+    ...Kaaaaaaaaaaaa
+    ..Kaaaaaaaaaaaaa
+    .Kaaaaaaaaaaaaaa
+    .Kaaaaaaaaaaaaaa
+    Kaaaaaaaaaaaaaaa
+    Kaaaaaaaaaaaaaaa
+    Kaaaaaaaaaaaaaaa
+    Kaaaaaaaaaaaaaaa
+    Kaaaaaaaaaaaaaaa
+    Kaaaaaaaaaaaaaaa
+    Kcaaaaaaaaaaaaaa
+    Kccaaaaaaaaaaaaa
+    Kcccaaaaaaaaaaac
+    Kccccaaaaaaaaccc
+    Kcccccaaaaaaaccc
+    Kcccccccaaaacccc
+    .Kcccccccccccccc
+    .Kmccccccccccccc
+    ..Kmmccccccccccc
+    ...KKmmmmmmmmmmm
+    .....KKKKKKKKKKK`,
+  owl: half`
+    ........KKKKKKKK
+    .....KKKaaaaaaaa
+    ...KKaaaaaaaaaaa
+    ..Kaaaaaaaaaaaaa
+    .Kaaaaaaaaaaaaaa
+    .Kaaaaaaaaaaaaaa
+    Kaaaaaaaaaaaaaaa
+    Kaaaabbbbbbaaaaa
+    Kaabbccccccbbaaa
+    Kabccccccccccbaa
+    Kabccccccccccbaa
+    Kbcccccccccccbaa
+    Kbccccccccccccba
+    Kbccccccccccccba
+    Kbcccccccccccbaa
+    Kabccccccccccbaa
+    Kabccccccccccbaa
+    Kaabbccccccbbaaa
+    .Kaaabbbbbbaaaaa
+    .Kbaaaaaaaaaaaaa
+    ..Kbbaaaaaaaaaaa
+    ...KKbbbbbbbbbbb
+    .....KKKKKKKKKKK`,
+  bunny: half`
+    ........KKKKKKKK
+    .....KKKaaaaaaaa
+    ...KKaaaaaaaaaaa
+    ..Kaaaaaaaaaaaaa
+    .Kaaaaaaaaaaaaaa
+    .Kaaaaaaaaaaaaaa
+    Kaaaaaaaaaaaaaaa
+    Kaaaaaaaaaaaaaaa
+    Kaaaaaaaaaaaaaaa
+    Kaaaaaaaaaaaaaaa
+    Kaaaaaaaaaaaaaaa
+    Kaaaaaaaaaaaaaaa
+    Kaaaaaaaaaaaaccc
+    Kaaaaaaaaaaacccc
+    Kaaaaaaaaaaccccc
+    Kaaaaaaaaacccccc
+    Kaaaaaaaaacccccc
+    Kaaaaaaaaacccccc
+    .Kaaaaaaaacccccc
+    .Kbaaaaaaacccccc
+    ..Kbbaaaaaaccccc
+    ...KKbbbbbmmmmmm
+    .....KKKKKKKKKKK`,
 };
 
 /* ---------- ears and antlers, drawn over the head so they join it ---------- */
@@ -170,6 +248,64 @@ export const ears = {
       .KappaaK.
       KapppaK..
       KappaK...
+      KaaaK....
+      .KKK.....` } },
+  fox: { up: { at: [0, -8], left: full`
+      .KK........
+      KeeK.......
+      KeeeK......
+      KeeaaK.....
+      KeaccaK....
+      KaaccaaK...
+      KaacccaaK..
+      KaacccaaaK.
+      KaaaccaaaaK
+      Kaaaaaaaaaa` },
+    down: { at: [-4, 1], left: full`
+      ....KKKKKK..
+      .KKKaaaaaaK.
+      KeeaacccaaaK
+      KeeaacccaaK.
+      .KKKaaaaaaa.
+      ....Kaaaaaa.` } },
+  owl: { up: { at: [1, -3], left: full`
+      KK....
+      KaKK..
+      KaaaKK
+      .Kaaaa
+      ..Kaaa` },
+    down: { at: [-2, 1], left: full`
+      KKKK....
+      .KaaaKK.
+      ..KKaaaa` } },
+  bunny: { onTop: true,
+    up: { at: [6, -12], left: full`
+      .KKK..
+      KaaaK.
+      KapaK.
+      KappaK
+      KappaK
+      KappaK
+      KappaK
+      KappaK
+      KapaaK
+      .KaaaK
+      .KaaaK
+      .KaaaK
+      .Kaaa.` },
+    down: { at: [-3, -3], left: full`
+      .....KKK.
+      ....KaaaK
+      ....KapaK
+      ...KappaK
+      ...KappK.
+      ..KappaK.
+      ..KappK..
+      .KappaK..
+      .KappK...
+      .KappK...
+      KappaK...
+      KappK....
       KaaaK....
       .KKK.....` } },
 };
@@ -249,6 +385,39 @@ export const hats = {
       KjjjjjjjjjjjjkkkKKjkkK..
       KjjjjjjjjjjkkkkkK.KKK...
       .KKKKKKKKKKKKKKK........` },
+  fox: { at: [8, -7], art: full`
+      ......KKKK......
+      .....KjjjkK.....
+      .....KjjkkK.....
+      ...KKKKKKKKKK...
+      ..KhhhhhhhhhiK..
+      .KhhhhhhhhhhiiK.
+      .KhhhhhhhhhhhiK.
+      KKKKKKKKKKKKKKKK
+      KjhjhjhjhjhjhjkK
+      KhjhjhjhjhjhjhiK
+      .KKKKKKKKKKKKKK.` },
+  owl: { at: [8, -6], art: full`
+      ......KKKK......
+      .....KjjjkK.....
+      .....KjjkkK.....
+      ....KKKKKKKK....
+      ...KhhhhhhhiK...
+      ..KhhhhhhhhiiK..
+      ..KhhhhhhhhhiK..
+      .KKKKKKKKKKKKKK.
+      .KhihhihhihhihK.
+      .KKKKKKKKKKKKKK.` },
+  bunny: { at: [5, -6], art: full`
+      ......KKKKKKKKKK......
+      ....KKhhhhhhhhhhKK....
+      ...KhhhhhhhhhhhhhiK...
+      ..KhhhhhhhhhhhhhhhiK..
+      ..KhhhhhhhhhhhhhhhiK..
+      .KKKKKKKKKKKKKKKKKKKK.
+      .KjjkjjkjjkjjkjjkjjkK.
+      .KjjkjjkjjkjjkjjkjjkK.
+      ..KKKKKKKKKKKKKKKKKK..` },
 };
 
 /* ---------- bodies, 22 x 13 ---------- */
@@ -266,7 +435,20 @@ const furBody = half`
     ..KKKbbbbbb
     ....KKKKKKK`;
 export const bodies = {
-  cat: furBody, reindeer: furBody, bear: furBody,
+  cat: furBody, reindeer: furBody, bear: furBody, fox: furBody, bunny: furBody,
+  owl: half`
+    ..Kaaaaaccc
+    ..Kaaaacccc
+    .Kaaaaccccc
+    .Kaaaacdccc
+    .Kaaaaccccc
+    .Kaaaaccccd
+    .Kaaaaccccc
+    .Kbaaacdccc
+    .Kbbaaacccc
+    .KKbbbaaaaa
+    ..KKKbbbbbb
+    ....KKKKKKK`,
   penguin: half`
     ..Kaaaccccc
     ..Kaacccccc
@@ -288,7 +470,7 @@ const paw = full`
     KfffggK
     .KKKKK.`;
 export const feet = {
-  cat: paw, reindeer: paw, bear: paw,
+  cat: paw, reindeer: paw, bear: paw, fox: paw, owl: paw, bunny: paw,
   penguin: full`
     ..KKKKK
     .KffffK
@@ -323,6 +505,8 @@ export const arms = {
   cat: { down: armDown, up: armUp, out: armOut },
   reindeer: { down: armDown, up: armUp, out: armOut },
   bear: { down: armDown, up: armUp, out: armOut },
+  fox: { down: armDown, up: armUp, out: armOut },
+  bunny: { down: armDown, up: armUp, out: armOut },
   penguin: { down: full`
     ..KKK.
     .KaaaK
@@ -345,8 +529,11 @@ export const arms = {
     .KKbaaaaK
     ...KKKKK.` },
 };
+arms.owl = arms.penguin;
 
-export const tail = [full`
+/* ---------- tails, two frames each, from the left of the body ---------- */
+export const tails = {
+  cat: { at: [33, 1], frames: [full`
     ...KKK.
     ..KaaaK
     ..KaaaK
@@ -366,7 +553,46 @@ export const tail = [full`
     KKaaaK..
     daaaK...
     aaaK....
-    KKK.....`];
+    KKK.....`] },
+  fox: { at: [31, -3], frames: [full`
+    .......KKKK.
+    .....KKccccK
+    ....KccccccK
+    ....KcccccK.
+    ...KaaaaaaK.
+    ...KaaaaaaK.
+    ..KaaaaaabK.
+    ..KaaaaabK..
+    .KaaaaabK...
+    KaaaaabK....
+    aaaaabK.....
+    abbbKK......
+    KKKK........`, full`
+    ........KKKK
+    ......KKccccK
+    .....KccccccK
+    .....KcccccK.
+    ....KaaaaaaK.
+    ...KaaaaaaK..
+    ..KaaaaaabK..
+    ..KaaaaabK...
+    .KaaaaabK....
+    KaaaaabK.....
+    aaaaabK......
+    abbbKK.......
+    KKKK.........`] },
+  bunny: { at: [32, 5], frames: [full`
+    ..KKK.
+    .KcccK
+    KcccccK
+    KcccmK
+    .KKKK.`, full`
+    ...KKK.
+    ..KcccK
+    .KcccccK
+    .KcccmK.
+    ..KKKK..`] },
+};
 
 /* ---------- scarf ---------- */
 export const scarf = full`
@@ -473,6 +699,30 @@ export const mouths = {
   cat: { at: [11, 14], ...furMouths(['...nnnn...', '....nn....']) },
   bear: { at: [11, 13], ...furMouths(['..KKKKKK..', '..KwKKKK..', '...KKKK...']) },
   reindeer: { at: [11, 13], ...furMouths(['..KKKKKK..', '.KnwwnnnK.', '.KnnnnnnK.', '.KnnnnnnK.', '..KKKKKK..']) },
+  fox: { at: [11, 13], ...furMouths(['...KKKK...', '....KK....']) },
+  bunny: { at: [11, 14], ...furMouths(['...nnnn...', '....nn....']),
+    calm: ['...nnnn...', '....nn....', '..K.KK.K..', '...KwwK...', '...KKKK...'] },
+  owl: { at: [11, 14],
+    calm: full`
+      ...KKKK...
+      ...KnoK...
+      ....KK....`,
+    small: full`
+      ..........
+      ...KKKK...
+      ...KnoK...
+      ....KK....`,
+    open: full`
+      ...KKKK...
+      ..KnnnoK..
+      ..KrRRrK..
+      ...KnoK...
+      ....KK....`,
+    sad: full`
+      ...KKKK...
+      ...KnoK...
+      ...KooK...
+      ....KK....` },
   penguin: { at: [11, 13],
     calm: full`
       ..KKKKKK..

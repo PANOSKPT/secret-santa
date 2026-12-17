@@ -20,8 +20,8 @@
       <input name="password" autocomplete="off" autocapitalize="none" spellcheck="false" required ${bad ? 'aria-invalid="true" aria-describedby="tries"' : ''}></label>
       <button class="btn">${bad ? 'Try again' : 'Let me in'}</button></form>`;
 
-  const lineup = (s) => `<fieldset><legend class="sr">Pick your animal</legend><div class="lineup">
-    ${['cat', 'reindeer', 'penguin', 'bear'].map((a) => `<label><input type="radio" name="animal" value="${a}" ${a === s.animal ? 'checked' : ''}>
+  const lineup = (s) => `<fieldset><legend class="sr">Pick your animal</legend><div class="animals">
+    ${['cat', 'reindeer', 'penguin', 'bear', 'fox', 'owl', 'bunny'].map((a) => `<label><input type="radio" name="animal" value="${a}" ${a === s.animal ? 'checked' : ''}>
       ${sprite(a, a === s.animal ? 'excited' : 'idle still')}<span>${a[0].toUpperCase() + a.slice(1)}</span></label>`).join('')}</div></fieldset>`;
   const nameField = (s) => `<label class="field"><span>Your name</span><input name="name" value="${esc(s.name)}" maxlength="30" autocomplete="name" required></label>`;
 
@@ -121,7 +121,7 @@
 
   P.start({
     views, dialog,
-    picked: (animal) => document.querySelectorAll('.lineup .sprite').forEach((el) => {
+    picked: (animal) => document.querySelectorAll('.animals .sprite').forEach((el) => {
       const on = el.classList.contains(animal);
       el.classList.toggle('excited', on);
       el.classList.toggle('idle', !on);

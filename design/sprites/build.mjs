@@ -39,7 +39,8 @@ function draw(kind, f) {
   const headX = 8 + p.tilt;
   const headY = GROUND - 36 - p.lift + p.sit + p.nod;
 
-  if (kind === 'cat') stamp(c, A.tail[p.swing], 33, bodyY + 1);
+  const tail = A.tails[kind];
+  if (tail) stamp(c, tail.frames[p.swing], tail.at[0], bodyY + tail.at[1]);
   pair(c, A.feet[kind], kind === 'penguin' ? 1 : 2, GROUND - 4 - p.lift - p.legs, 13, 22);
   stamp(c, A.bodies[kind], 13, bodyY);
   if (p.arms === 'down') pair(c, A.arms[kind].down, -2, bodyY + 2, 13, 22);
@@ -47,8 +48,9 @@ function draw(kind, f) {
   stamp(c, A.scarfEnd[p.swing], 14, headY + 25 - Math.min(p.nod, 2));
   if (kind === 'reindeer') pair(c, A.antler.left, A.antler.at[0], headY + A.antler.at[1], headX, 32);
   stamp(c, A.heads[kind], headX, headY);
-  const ear = A.ears[kind]?.[p.ears];
-  if (ear) pair(c, ear.left, ear.at[0], headY + ear.at[1], headX, 32);
+  const ear = A.ears[kind]?.[p.ears], earsOnTop = A.ears[kind]?.onTop;
+  const drawEars = () => ear && pair(c, ear.left, ear.at[0], headY + ear.at[1], headX, 32);
+  if (!earsOnTop) drawEars();
 
   const blushAt = kind === 'reindeer' ? 4 : 2;
   pair(c, A.blush, blushAt, headY + 16, headX, 32);
@@ -60,6 +62,7 @@ function draw(kind, f) {
 
   const hat = A.hats[kind];
   stamp(c, hat.art, headX + hat.at[0], headY + hat.at[1] - p.hop);
+  if (earsOnTop) drawEars();
   if (p.arms !== 'down') {
     pair(c, A.arms[kind][p.arms], p.arms === 'up' ? -9 : -8, bodyY + (p.arms === 'up' ? -6 : 0), 13, 22);
   }

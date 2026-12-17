@@ -1,6 +1,7 @@
 import { words, type Language } from './words.ts'
 
-export type Animal = 'cat' | 'reindeer' | 'penguin' | 'bear'
+export const animals = ['cat', 'reindeer', 'penguin', 'bear', 'fox', 'owl', 'bunny'] as const
+export type Animal = (typeof animals)[number]
 export type Match = { name: string; animal: Animal | null }
 export type Me = Match & {
   id: string

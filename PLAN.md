@@ -96,7 +96,7 @@ Friends can read their own member row and their own match. Everything else goes 
 ## 5. Design
 
 - **Layout:** one bright color per screen, black outlines, large rounded cards, one main button. Little text.
-- **Characters:** original pixel-art cat, reindeer, penguin and bear in scarves and hats. Moods follow the screen: curious at the password, sleepy while waiting, excited at the reveal, sad when something fails.
+- **Characters:** original pixel-art cat, reindeer, penguin, bear, fox, owl and bunny in scarves and hats. Moods follow the screen: curious at the password, sleepy while waiting, excited at the reveal, sad when something fails.
 - **Animation:** like Otty, each animal's poses sit in one tiny image that the browser steps through. Otty's whole set is under 4 KB. Motion stops for people who have reduced motion turned on.
 - **Reveal:** a card that swipes up, with a button for anyone who cannot swipe.
 - **Font:** Bricolage Grotesque, which is free and has visible ink traps. The design agent compares it with Familjen Grotesk. The font in the reference image appears to be called Visore, and its license has not been checked. Names in alphabets the font lacks use the phone's own font.

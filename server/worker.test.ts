@@ -231,6 +231,9 @@ test('a member changes their name and animal, within limits', async () => {
   await bob.login(PASSWORD)
   assert.deepEqual((await bob.send('PATCH /api/me', { name: ' Μπάμπης ', animal: 'bear' })).body, { name: 'Μπάμπης', animal: 'bear', language: 'en' })
   assert.deepEqual((await bob.send('PATCH /api/me', { animal: 'cat' })).body, { name: 'Μπάμπης', animal: 'cat', language: 'en' })
+  for (const animal of ['fox', 'owl', 'bunny']) {
+    assert.deepEqual((await bob.send('PATCH /api/me', { animal })).body, { name: 'Μπάμπης', animal, language: 'en' })
+  }
   for (const bad of [{ name: ' ' }, { name: 'x'.repeat(41) }, { animal: 'wolf' }, { language: 'fr' }, { language: '' }]) {
     await says(bob.send('PATCH /api/me', bad), 400, 'bad-request')
   }

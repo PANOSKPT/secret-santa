@@ -30,6 +30,7 @@ Last updated 2026-12-17.
 The owner logged in and published the Google app. `server/daily.ts` checks every day that the database and Google login answer, and emails the admin if not.
 The practice draw with real people worked, and its data is cleared.
 Later on 2026-12-17, not online yet: a “buys for” rule is one-way, and the admin's tabs are People, Draw and More. It needs `20261218000005_one_way_rules.sql` applied before the next deploy.
+Also not online yet: three more animals (fox, owl and bunny), and an animal picker. Tapping the big animal, or a gift for someone new, opens a grid of all seven. It needs `20261218000006_more_animals.sql` applied before the next deploy.
 Earlier on 2026-12-17: the Greek login button says "Είσοδος", on phones every title starts at the same height whether or not the screen has the top bar, and the phone's address bar takes each screen's color (`theme-color`, set in `show()` in `web/ui.ts`). All three are online.
 **Next step:** the owner has the invite link, and sends it, approves people and starts the real draw. The public Google client ID and Turnstile site key are in `web/config.ts`.
 To update the site: apply new migrations, `npm run build`, then `npx wrangler deploy`. Secrets stay as they are.
