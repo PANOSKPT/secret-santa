@@ -453,7 +453,13 @@ Object.assign(actions, {
         if ((error as Error).name === 'AbortError') return // They closed the phone's share sheet.
       }
     }
-    await navigator.clipboard.writeText(url)
+    try {
+      await navigator.clipboard.writeText(url)
+    } catch {
+      // No copying allowed here, so the link itself goes on the button for them to copy by hand.
+      button.querySelector('span')!.textContent = url
+      return
+    }
     button.querySelector('svg')!.outerHTML = icon('check').text
     button.querySelector('span')!.textContent = words().linkCopied
   },

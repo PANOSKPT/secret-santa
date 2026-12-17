@@ -766,11 +766,11 @@ test('a share link shows someone logged out only that update, and the way in', a
   await addPeople('Ben')
   const eve = await visit('Eve', sharePath(news[0]!, 'el'))
   await eve.sees('Secret Santa')
-  assert.deepEqual(await updatesListed(eve), [['18 December', 'Three new friends']], 'in the visitor’s own language')
+  assert.deepEqual(await updatesListed(eve), [['18 Δεκεμβρίου', 'Τρία νέα ζωάκια']], 'a Greek link opens in Greek on an English phone')
   assert.equal(await eve.page.$('.updates button'), null, 'nothing on the card needs an account')
   assert.deepEqual(eve.requests.filter((request) => request.includes('/api/')), ['GET /api/me'], 'nothing about members is asked for')
-  await eve.press('Join or log in')
-  await eve.sees('What’s the secret word?')
+  await eve.press('Είσοδος ή εγγραφή')
+  await eve.sees('Ποιο είναι το σύνθημα;')
   assert.equal(new URL(eve.page.url()).pathname, '/')
 })
 
@@ -809,7 +809,7 @@ test('Share uses the phone’s share sheet, and copies the link where there is n
   await ben.press('Close')
   await ben.page.evaluate(() => {
     Object.defineProperty(navigator, 'share', { configurable: true, value: undefined })
-    Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (text: string) => ((window as any).copied = text) } })
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (text: string) => ((window as any).copied = text) } })
   })
   await ben.press('Settings')
   await ben.press('Ελληνικά')
@@ -817,6 +817,16 @@ test('Share uses the phone’s share sheet, and copies the link where there is n
   await ben.press('Κοινοποίηση')
   await ben.waitForText('Ο σύνδεσμος αντιγράφηκε')
   assert.equal(await ben.page.evaluate(() => (window as any).copied), `${site}/el/updates/${news[0]!.id}`)
+
+  // Where copying is not allowed, the link itself shows on the button, and nothing looks broken.
+  await ben.page.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async () => { throw new DOMException('denied', 'NotAllowedError') } } })
+  })
+  await ben.page.click('[data-do=backFromUpdates]')
+  await ben.press('Τι νέο υπάρχει')
+  await ben.press('Κοινοποίηση')
+  await ben.waitForText(`${site}/el/updates/${news[0]!.id}`)
+  assert.equal(await ben.page.$('.problem'), null)
 })
 
 let misfits: string[] = []

@@ -19,6 +19,8 @@ function setLanguage(language) {
   } catch {
     // The same.
   }
+  // A Greek share link opens in Greek, unless this person already picked a language here.
+  const linked = location.pathname.startsWith('/el/') ? 'el' : undefined
   const phone = navigator.languages.find((language) => /^(el|en)\b/.test(language))
-  document.documentElement.lang = isLanguage(saved) ? saved : (phone?.slice(0, 2) ?? 'en')
+  document.documentElement.lang = isLanguage(saved) ? saved : (linked ?? phone?.slice(0, 2) ?? 'en')
 }
