@@ -35,3 +35,6 @@ export const news: News[] = [
     },
   },
 ]
+
+/** The address that opens this entry. Chat apps show its preview, drawn by design/share.ts, in the link's language. */
+export const sharePath = (entry: News, language: Language) => `${language === 'el' ? '/el' : ''}/updates/${entry.id}`

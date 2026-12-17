@@ -33,6 +33,7 @@ Also on 2026-12-17: the Greek login button says "Είσοδος", on phones ever
 On 2026-12-18 the admin changes from the day before, the three new animals and the animal picker went online, with migrations 0005 and 0006 applied (all six now).
 Online since 2026-12-18: a What's new card, which friends see once per phone on their home screen and can open again from Settings. Its entries are in `web/news.ts`. `scripts/announce.ts` emails the newest one to every member, see `server/README.md`.
 Online since 2026-12-18: Settings → What's new opens an Updates page («Νέα») that lists every entry in `web/news.ts` as cards, newest first, in one centered column on PC.
+Built, not online yet: each update has a share link (`/updates/<id>`, Greek `/el/updates/<id>`) with its own link preview, and a Share button on its card. `design/share.ts` draws the previews and an Instagram story.
 **Next step:** the owner has the invite link, and sends it, approves people and starts the real draw. The public Google client ID and Turnstile site key are in `web/config.ts`.
 To update the site: apply new migrations, `npm run build`, then `npx wrangler deploy`. Secrets stay as they are.
 The Supabase project is `Secret-Santa`, in Ireland. All six migrations are applied, new accounts are blocked without a join pass, and email login is off.
@@ -69,7 +70,8 @@ Approved with the plan: Supabase (login and database), Cloudflare (domain and ho
 5. Ask for secrets through the private secret form, never in chat. Never commit them.
 6. Ask before deploying, emailing real people, or deleting data.
 7. Run subagents at high reasoning or lower. Tell each one this computer has only 4 GB of RAM: run one heavy thing at a time (tests, browser, database) and stop it when done.
-8. Never add `Co-Authored-By: Claude` or "Generated with Claude Code" to commits or pull requests, and tell subagents the same. README.md credits Claude instead. The history was rewritten on 2026-12-17 to remove those lines.
+8. After a change friends will notice, add an entry to `web/news.ts`, draw its pictures with `design/share.ts`, check that its share link shows the right preview, and ask the owner before emailing it. Admin-only changes are never news.
+9. Never add `Co-Authored-By: Claude` or "Generated with Claude Code" to commits or pull requests, and tell subagents the same. README.md credits Claude instead. The history was rewritten on 2026-12-17 to remove those lines.
 
 Checks: `npm run check` for types, `npm test` for tests. Node runs the TypeScript directly.
 `npm run build` puts the site in `dist`. `BROWSER=/path/to/chrome npm run test:browser` builds it and tests it in a real browser, in about 100 seconds.

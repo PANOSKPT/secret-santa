@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { get, type IncomingMessage } from 'node:http'
+import { text } from 'node:stream/consumers'
 import { after, afterEach, beforeEach, test } from 'node:test'
 import { message } from '../server/emails.ts'
 import { animals } from './api.ts'
-import { news } from './news.ts'
+import { news, sharePath } from './news.ts'
 import { db, PASSWORD, reset, resend } from '../server/stand-ins.ts'
 import { closeSite, site, Visitor } from './browser-site.ts'
 
@@ -736,6 +737,88 @@ test('someone new never gets the news, because they just picked from every anima
   assert.equal(await newsOpen(maya), false)
 })
 
+const pageAt = async (path: string) => {
+  const [response] = (await once(get(site + path, { agent: false }), 'response')) as [IncomingMessage]
+  return text(response)
+}
+const preview = (page: string, tag: string) => page.match(new RegExp(`property="og:${tag}" content="([^"]*)"`))?.[1]
+
+test('each share link has its own preview, and any other address gets the site’s', async () => {
+  for (const entry of news) {
+    for (const language of ['en', 'el'] as const) {
+      const page = await pageAt(sharePath(entry, language))
+      assert.equal(preview(page, 'title'), entry[language].title)
+      assert.equal(preview(page, 'description'), entry[language].text)
+      assert.equal(preview(page, 'image'), `https://santa.mphkamelathos.gr/updates/${entry.id}-${language}.png`)
+      assert.match(await pageAt(`/updates/${entry.id}-${language}.png`), /^\uFFFDPNG/)
+    }
+  }
+  for (const path of ['/updates/1999-01-01', '/el/updates/nope', '/']) {
+    const page = await pageAt(path)
+    assert.equal(preview(page, 'title'), 'Secret Santa', path)
+    assert.equal(preview(page, 'image'), 'https://santa.mphkamelathos.gr/preview.png', path)
+  }
+  const lost = await visit('Eve', '/updates/1999-01-01')
+  await lost.sees('What’s the secret word?')
+})
+
+test('a share link shows someone logged out only that update, and the way in', async () => {
+  await addPeople('Ben')
+  const eve = await visit('Eve', sharePath(news[0]!, 'el'))
+  await eve.sees('Secret Santa')
+  assert.deepEqual(await updatesListed(eve), [['18 December', 'Three new friends']], 'in the visitor’s own language')
+  assert.equal(await eve.page.$('.updates button'), null, 'nothing on the card needs an account')
+  assert.deepEqual(eve.requests.filter((request) => request.includes('/api/')), ['GET /api/me'], 'nothing about members is asked for')
+  await eve.press('Join or log in')
+  await eve.sees('What’s the secret word?')
+  assert.equal(new URL(eve.page.url()).pathname, '/')
+})
+
+test('a share link opened from an invite keeps the password for the way in', async () => {
+  const maya = await visit('Maya', `${sharePath(news[0]!, 'en')}#${encodeURIComponent(PASSWORD)}`)
+  await maya.sees('Secret Santa')
+  await maya.press('Join or log in')
+  await maya.sees('What’s the secret word?')
+  assert.equal(await valueOf(maya, '[name=password]'), PASSWORD)
+})
+
+test('a friend who opens a share link lands on Updates at that card, and Back goes home', async () => {
+  await addPeople('Ben')
+  const ben = await returns('Ben', { newsSeen: true })
+  await ben.sees('Names are still in the hat')
+  await ben.page.goto(site + sharePath(news[0]!, 'en'))
+  await ben.sees('Updates')
+  assert.equal(await ben.page.evaluate(() => document.activeElement!.id), `update-${news[0]!.id}`)
+  assert.equal(new URL(ben.page.url()).pathname, '/', 'a reload goes home')
+  await ben.press('Back')
+  await ben.sees('Names are still in the hat')
+})
+
+test('Share uses the phone’s share sheet, and copies the link where there is none', async () => {
+  await addPeople('Ben')
+  const ben = await returns('Ben')
+  await ben.sees('Names are still in the hat')
+  await ben.page.waitForSelector('#news[open]')
+  await ben.page.evaluate(() => {
+    ;(window as any).shared = []
+    Object.defineProperty(navigator, 'share', { configurable: true, value: async (data: ShareData) => (window as any).shared.push(data) })
+  })
+  await ben.press('Share')
+  assert.deepEqual(await ben.page.evaluate(() => (window as any).shared), [{ title: 'Three new friends', url: `${site}/updates/${news[0]!.id}` }])
+
+  await ben.press('Close')
+  await ben.page.evaluate(() => {
+    Object.defineProperty(navigator, 'share', { configurable: true, value: undefined })
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (text: string) => ((window as any).copied = text) } })
+  })
+  await ben.press('Settings')
+  await ben.press('Ελληνικά')
+  await ben.press('Τι νέο υπάρχει')
+  await ben.press('Κοινοποίηση')
+  await ben.waitForText('Ο σύνδεσμος αντιγράφηκε')
+  assert.equal(await ben.page.evaluate(() => (window as any).copied), `${site}/el/updates/${news[0]!.id}`)
+})
+
 let misfits: string[] = []
 const SIZES = [[360, 600], [390, 844], [844, 390], [820, 1180], [1366, 768], [1920, 1080]] as const
 
@@ -853,6 +936,10 @@ for (const language of ['en', 'el'] as const) {
     await press(friend, '[data-do=settings]', 'settings')
     await dialog(friend, '[data-do=askDelete]')
     await press(friend, '[data-do=whatsNew]', 'updates')
+
+    const stranger = await visit('Eve', sharePath(news[0]!, language), { language })
+    await reaches(stranger, 'shared')
+    await fits(stranger, 'shared')
 
     const reader = await visit('Maya', '/privacy', { language })
     await fits(reader, 'privacy')

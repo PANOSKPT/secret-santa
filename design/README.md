@@ -41,3 +41,12 @@ Each animal is 3.1 to 3.5 KB, and each GIF is 14 to 23 KB.
 ## Before real use
 
 - Emails need full https addresses for the GIF, fonts and button. They show the reader's own animal, never their match's.
+
+## Sharing an update
+
+`share.html` is the layout of the pictures for one entry of `web/news.ts`, and `share.ts` saves them in both languages:
+
+- the link preview, 1200 x 630, in `web/public/updates/<id>-<language>.png`, which the share link names as its picture
+- an Instagram story, 1080 x 1920, with the title, the text, the animals cheering and the site's address. The top and bottom 250 px stay clear for Instagram's own bars
+
+Run `BROWSER=/path/to/chrome node design/share.ts <id> <folder for the stories>`. Without an id it draws the newest entry.

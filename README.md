@@ -74,7 +74,7 @@ The emails match. They never say who your match is, because emails show on lock 
 - **Nobody draws themselves.**
 - **Someone leaves after the draw?** The gap is fixed automatically, and the people it affects get an email. If no fix fits the rules, the admin is asked to draw again.
 - **No budgets and no wishlists.** Just a name.
-- **Something new on the site?** A small card says so once, and an email can too.
+- **Something new on the site?** A small card says so once, and an email can too. Each update has its own link to share, with its own preview.
 
 <details>
 <summary><b>The secret sauce</b></summary>

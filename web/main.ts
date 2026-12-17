@@ -1,5 +1,5 @@
 import { animals, api, Problem, type Animal, type Match, type Me } from './api.ts'
-import { news, type News } from './news.ts'
+import { news, sharePath, type News } from './news.ts'
 import { humanToken, isInAppBrowser, showGoogleButton, startHumanCheck } from './outside.ts'
 import {
   actions,
@@ -34,6 +34,8 @@ const NEWS_AFTER_MATCH_MS = 2000
 let invited = ''
 /** The group password once the server has accepted it. Kept only in memory, because login needs it too. */
 let password = ''
+/** The update a share link points to, until the first screen shows it. */
+let shared = news.find((entry) => (['en', 'el'] as const).some((language) => sharePath(entry, language) === location.pathname))
 
 function setMe(me: Me | null) {
   state.me = me
@@ -293,6 +295,8 @@ const isNew = () => !!news[0] && seenNews() < news[0].id
 const sticker = (hidden = false) => html`<span class="sticker" ${hidden && html`aria-hidden="true"`}>${words().newSticker}</span>`
 const cast = (entry: News) => html`<div class="cast" aria-hidden="true">${entry.animals.map((animal) => sprite(animal, 'excited'))}</div>`
 const newsAction = (entry: News) => entry.action && html`<button class="btn" data-do="${entry.action.do}">${entry.action[language()]}</button>`
+const shareButton = (entry: News) =>
+  html`<button type="button" class="link share" data-do="share" data-id="${entry.id}">${icon('share')}<span aria-live="polite">${words().share}</span></button>`
 
 function openNews() {
   const entry = news[0]
@@ -301,7 +305,7 @@ function openNews() {
   newsCard.innerHTML = html`<header>${sticker(true)}
     <button type="button" class="round" data-do="closeNews" aria-label="${words().close}">${icon('cross')}</button>${cast(entry)}</header>
     <div class="snow"><h2 id="news-title">${title}</h2><p id="news-text">${text}</p>
-    ${newsAction(entry) || html`<button class="btn" data-do="closeNews">${words().gotIt}</button>`}</div>`.text
+    ${newsAction(entry) || html`<button class="btn" data-do="closeNews">${words().gotIt}</button>`}${shareButton(entry)}</div>`.text
   newsCard.querySelector<HTMLElement>('.btn')!.autofocus = true
   newsCard.showModal()
   rememberNews()
@@ -309,22 +313,31 @@ function openNews() {
 
 const offerNews = () => isNew() && openNews()
 
-/** Every update, newest first, as a stream of cards like the one that pops up. Seeing it here counts as seeing the newest. */
-function updatesScreen() {
+/** One update on a page. Someone logged out gets neither its button nor Share. */
+function updateCard(entry: News, i: number, { fresh = false, member = true } = {}) {
+  const day = new Intl.DateTimeFormat(language() === 'el' ? 'el' : 'en-GB', { day: 'numeric', month: 'long' })
+  const { title, text } = entry[language()]
+  return html`<li class="news" style="--i:${i}"><article aria-labelledby="update-${entry.id}"><header>${fresh && sticker()}${cast(entry)}</header>
+    <div class="snow"><time datetime="${entry.id}">${day.format(new Date(`${entry.id}T12:00`))}</time>
+    <h2 id="update-${entry.id}" tabindex="-1">${title}</h2><p>${text}</p>${member && html`${newsAction(entry)}${shareButton(entry)}`}</div></article></li>`
+}
+
+/** Every update, newest first, as a stream of cards like the one that pops up. Seeing it here counts as seeing the newest.
+    From a share link it starts at that card, and Back goes home. */
+function updatesScreen(linked?: News) {
   const fresh = isNew()
   rememberNews()
-  show('updates', () => {
-    const day = new Intl.DateTimeFormat(language() === 'el' ? 'el' : 'en-GB', { day: 'numeric', month: 'long' })
-    return scene('sky', html`<div class="bar"><button class="round" data-do="backFromUpdates" aria-label="${words().back}">${icon('back')}</button></div>
+  show('updates', () => scene('sky', html`<div class="bar"><button class="round" data-do="${linked ? 'home' : 'backFromUpdates'}" aria-label="${words().back}">${icon('back')}</button></div>
     <div class="top"><h1 tabindex="-1">${words().updates}</h1>${sprite('owl', 'idle')}</div>
-    <div class="snow"><ol class="updates" role="list">${news.map((entry, i) => {
-      const { title, text } = entry[language()]
-      return html`<li class="news" style="--i:${i}"><article aria-labelledby="update-${entry.id}"><header>${i === 0 && fresh && sticker()}${cast(entry)}</header>
-        <div class="snow"><time datetime="${entry.id}">${day.format(new Date(`${entry.id}T12:00`))}</time>
-        <h2 id="update-${entry.id}">${title}</h2><p>${text}</p>${newsAction(entry)}</div></article></li>`
-    })}</ol></div>`, 'long reading')
-  })
+    <div class="snow"><ol class="updates" role="list">${news.map((entry, i) => updateCard(entry, i, { fresh: i === 0 && fresh }))}</ol></div>`, 'long reading'),
+    { after: () => linked && document.getElementById(`update-${linked.id}`)!.focus() })
 }
+
+/** A share link opened by someone logged out shows only that update, which holds nothing private, and the way in. */
+const sharedScreen = (entry: News) =>
+  show('shared', () => scene('sky', html`<div class="top"><h1 tabindex="-1">Secret Santa</h1>${sprite('owl', 'idle')}</div>
+    <div class="snow"><ol class="updates" role="list">${updateCard(entry, 0, { member: false })}</ol>
+    <button class="btn" data-do="enter">${words().joinOrLogIn}</button>${languageSwitch()}</div>`, 'long reading'))
 
 /** What was typed or picked in Settings before opening Updates, so coming back loses nothing. */
 let unsaved: { name: string; animal: string } | undefined
@@ -385,7 +398,12 @@ async function start() {
         <div class="snow"><button class="btn" data-do="start">${words().tryAgain}</button>${languageSwitch()}</div>`))
     }
   }
-  home()
+  const linked = shared
+  shared = undefined
+  if (!linked) return home()
+  if (!state.me) return sharedScreen(linked)
+  history.replaceState(null, '', '/')
+  updatesScreen(linked)
 }
 
 Object.assign(actions, {
@@ -425,6 +443,24 @@ Object.assign(actions, {
     updatesScreen()
   },
   closeNews: () => newsCard.close(),
+  async share(button: HTMLElement) {
+    const entry = news.find((entry) => entry.id === button.dataset.id)!
+    const url = location.origin + sharePath(entry, language())
+    if (navigator.share) {
+      try {
+        return await navigator.share({ title: entry[language()].title, url })
+      } catch (error) {
+        if ((error as Error).name === 'AbortError') return // They closed the phone's share sheet.
+      }
+    }
+    await navigator.clipboard.writeText(url)
+    button.querySelector('svg')!.outerHTML = icon('check').text
+    button.querySelector('span')!.textContent = words().linkCopied
+  },
+  enter() {
+    history.replaceState(null, '', '/')
+    home()
+  },
   backFromUpdates() {
     settingsAgain()
     document.querySelector<HTMLElement>('[data-do=whatsNew]')!.focus()

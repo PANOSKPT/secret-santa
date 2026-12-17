@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { readFileSync, statSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { extname } from 'node:path'
 import puppeteer, { type Page } from 'puppeteer-core'
@@ -31,7 +31,8 @@ globalThis.fetch = async (input, init) => {
 }
 
 const dist = new URL('../dist/', import.meta.url)
-const types: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.gif': 'image/gif' }
+const types: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.gif': 'image/gif', '.png': 'image/png' }
+const isFile = (name: string) => statSync(new URL(name, dist), { throwIfNoEntry: false })?.isFile()
 const headerRules = readFileSync(new URL('_headers', dist), 'utf8')
   .trim()
   .split('\n\n')
@@ -51,8 +52,9 @@ const server = createServer(async (request, response) => {
     response.writeHead(reply.status, { 'content-type': 'application/json', 'set-cookie': reply.headers.getSetCookie() })
     return response.end(await reply.text())
   }
-  const file = url.pathname === '/privacy' ? 'privacy.html' : url.pathname.slice(1)
-  const name = file && existsSync(new URL(file, dist)) ? file : 'index.html'
+  // Like Cloudflare, /privacy is privacy.html, and an address with no file gets the site.
+  const file = url.pathname.slice(1)
+  const name = [file, `${file}.html`].find((name) => name && isFile(name)) ?? 'index.html'
   for (const rule of headerRules) if (url.pathname.startsWith(rule.prefix)) response.setHeaders(new Map(rule.headers))
   response.setHeader('content-type', types[extname(name)]!)
   response.end(readFileSync(new URL(name, dist)))

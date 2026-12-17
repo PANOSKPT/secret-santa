@@ -22,6 +22,8 @@ Each person's language, `en` or `el`, is in `members.language`. Emails use it. R
 ## Telling friends about an update
 
 Add an entry at the top of `web/news.ts`, in both languages, with a later date than the one below it. After the deploy, each friend sees it once on their home screen. Closing it is remembered on that phone only. Every entry stays on the Updates page in Settings, newest first.
+
+Each entry has a share link, `/updates/<id>` in English and `/el/updates/<id>` in Greek. The build gives each one a copy of `index.html` with that entry's title, text and picture, because chat apps read the preview without running the page. Before the build, draw the pictures with `BROWSER=/path/to/chrome node design/share.ts <id> <folder>`. It saves the link previews in `web/public/updates`, which `npm test` checks, and an Instagram story per language in the folder. Someone logged out who opens the link sees only that card and a way in. A friend lands on the Updates page at that card.
 To email it too, save the members from the Supabase SQL editor to a file outside the repo:
 
 ```sql
