@@ -18,7 +18,7 @@ Last updated 2026-12-17.
 - [x] Private GitHub repo
 - [x] Plan written
 - [x] Owner approves the plan
-- [ ] Stage 0: accounts and domain (Supabase and Cloudflare connected, address chosen, Google client made but not published, Resend address added)
+- [ ] Stage 0: accounts and domain (all connected and the site is online; the Google app is not published yet)
 - [x] Stage 1: design (the snow stage, in `design/`)
 - [x] Stage 2: database and draw (reviewed, and checked against the real Supabase project)
 - [ ] Stage 3: joining and login (screens built in `web/`, reviewed, and tested in a browser; still needs real Google and real phones)
@@ -26,9 +26,10 @@ Last updated 2026-12-17.
 - [ ] Stage 5: emails (built, reviewed and tested with a stand-in for Resend; still needs real inboxes)
 - [ ] Stage 6: launch
 
-**Next step:** apply migrations `20261217000003` and `20261217000004` to the real database, then ask the owner to put the site online for testing. The public Google client ID and Turnstile site key are in `web/config.ts`.
-The waiting page already says "You'll get an email", so do not launch before stage 5.
-The Supabase project is `Secret-Santa`, in Ireland. The database is loaded, new accounts are blocked without a join pass, and email login is off. It holds no people and no group password yet.
+**The site went online for testing on 2026-12-17** at https://santa.mphkamelathos.gr. The keys are in Cloudflare as Worker secrets. Emails use a Resend key that can only send, named `secret-santa-live-site`. The group password is set.
+**Next step:** the owner logs in on a phone and presses "Publish app" at Google. Then build the daily health check, rehearse with a few real people, and send the invite link. The public Google client ID and Turnstile site key are in `web/config.ts`.
+To update the site: apply new migrations, `npm run build`, then `npx wrangler deploy`. Secrets stay as they are.
+The Supabase project is `Secret-Santa`, in Ireland. All four migrations are applied, new accounts are blocked without a join pass, and email login is off.
 Resend sends from `santa.mphkamelathos.gr`. Its four records are in Cloudflare with the comment "Secret Santa email (Resend)".
 Google login is connected in Supabase. The Google client ID is public: `1073124669817-rkn4lj2v2lsj8mq1sm5qkvnpqorgp0d9.apps.googleusercontent.com`. The Turnstile widget `Secret Santa` exists, and its public site key is `0x4AAAAAAGzh25mTGdX0LpLV`. Google will not let the app be published until the site is online with its privacy page, `web/privacy.html`. Update that page when the site stores or shares anything new.
 

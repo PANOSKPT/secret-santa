@@ -2,7 +2,7 @@
 
 How the site is built, what each service does, and where the limits are. Limits were read on the services' own pages on 2026-12-17, and all of them are for the free plans.
 
-**State on 2026-12-17:** built and tested on this computer with stand-ins for Google, Turnstile and Resend. The database rules were also checked on the real Supabase project. The site is not online yet. [What is not proven yet](#not-proven-yet) lists the rest.
+**State on 2026-12-17:** online for testing at https://santa.mphkamelathos.gr. The pages, the database rules, the human check and Google's button were checked on the real services. No real person has logged in yet. [What is not proven yet](#not-proven-yet) lists the rest.
 
 ## The short version
 
