@@ -1,5 +1,5 @@
 import { animals, api, Problem, type Animal, type Match, type Me } from './api.ts'
-import { news } from './news.ts'
+import { news, type News } from './news.ts'
 import { humanToken, isInAppBrowser, showGoogleButton, startHumanCheck } from './outside.ts'
 import {
   actions,
@@ -288,22 +288,40 @@ function rememberNews() {
   }
 }
 
+const isNew = () => !!news[0] && seenNews() < news[0].id
+const sticker = () => html`<span class="sticker">${words().newSticker}</span>`
+const cast = (entry: News) => html`<div class="cast" aria-hidden="true">${entry.animals.map((animal) => sprite(animal, 'excited'))}</div>`
+const newsAction = (entry: News) => entry.action && html`<button class="btn" data-do="${entry.action.do}">${entry.action[language()]}</button>`
+
 function openNews() {
   const entry = news[0]
   if (!entry || newsCard.open) return
   const { title, text } = entry[language()]
-  newsCard.innerHTML = html`<header><span class="sticker" aria-hidden="true">${words().newSticker}</span>
-    <button type="button" class="round" data-do="closeNews" aria-label="${words().close}">${icon('cross')}</button>
-    <div class="cast" aria-hidden="true">${entry.animals.map((animal) => sprite(animal, 'excited'))}</div></header>
+  newsCard.innerHTML = html`<header>${sticker()}
+    <button type="button" class="round" data-do="closeNews" aria-label="${words().close}">${icon('cross')}</button>${cast(entry)}</header>
     <div class="snow"><h2 id="news-title">${title}</h2><p id="news-text">${text}</p>
-    ${entry.action
-      ? html`<button class="btn" data-do="${entry.action.do}" autofocus>${entry.action[language()]}</button>`
-      : html`<button class="btn" data-do="closeNews" autofocus>${words().gotIt}</button>`}</div>`.text
+    ${newsAction(entry) || html`<button class="btn" data-do="closeNews">${words().gotIt}</button>`}</div>`.text
+  newsCard.querySelector<HTMLElement>('.btn')!.autofocus = true
   newsCard.showModal()
   rememberNews()
 }
 
-const offerNews = () => news[0] && seenNews() < news[0].id && openNews()
+const offerNews = () => isNew() && openNews()
+
+/** Every update, newest first, as a stream of cards like the one that pops up. Seeing it here counts as seeing the newest. */
+function updatesScreen() {
+  const fresh = isNew()
+  rememberNews()
+  const day = new Intl.DateTimeFormat(language() === 'el' ? 'el' : 'en-GB', { day: 'numeric', month: 'long' })
+  show('updates', () => scene('sky', html`<div class="bar"><button class="round" data-do="settings" aria-label="${words().back}">${icon('back')}</button></div>
+    <div class="top"><h1 tabindex="-1">${words().updates}</h1>${sprite('owl', 'idle')}</div>
+    <div class="snow"><ol class="updates" role="list">${news.map((entry, i) => {
+      const { title, text } = entry[language()]
+      return html`<li class="news" style="--i:${i}"><article aria-labelledby="update-${entry.id}"><header>${i === 0 && fresh && sticker()}${cast(entry)}</header>
+        <div class="snow"><time datetime="${entry.id}">${day.format(new Date(`${entry.id}T12:00`))}</time>
+        <h2 id="update-${entry.id}">${title}</h2><p>${text}</p>${newsAction(entry)}</div></article></li>`
+    })}</ol></div>`, 'long'))
+}
 
 newsCard.addEventListener('click', ({ target }) => target === newsCard && newsCard.close())
 
@@ -383,7 +401,7 @@ Object.assign(actions, {
   pickAnimal: openPicker,
   closePicker: () => picker().close(),
 
-  whatsNew: openNews,
+  whatsNew: updatesScreen,
   closeNews: () => newsCard.close(),
   newAnimal() {
     settingsScreen()

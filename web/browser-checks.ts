@@ -4,6 +4,7 @@ import { get, type IncomingMessage } from 'node:http'
 import { after, afterEach, beforeEach, test } from 'node:test'
 import { message } from '../server/emails.ts'
 import { animals } from './api.ts'
+import { news } from './news.ts'
 import { db, PASSWORD, reset, resend } from '../server/stand-ins.ts'
 import { closeSite, site, Visitor } from './browser-site.ts'
 
@@ -601,6 +602,9 @@ test('with a mouse or keyboard the curtain opens without swiping', async () => {
 })
 
 const newsOpen = (visitor: Visitor) => visitor.page.$eval('#news', (news) => (news as HTMLDialogElement).open)
+/** Each update's date and title, top to bottom. */
+const updatesListed = (visitor: Visitor) =>
+  visitor.page.$$eval('.updates > li', (cards) => cards.map((card) => ['time', 'h2'].map((part) => card.querySelector(part)!.textContent!.trim())))
 const focusedText = (visitor: Visitor) => visitor.page.evaluate(() => document.activeElement?.textContent?.trim())
 
 async function returns(name: string, options = {}) {
@@ -640,14 +644,60 @@ test('what’s new opens the animal picker, and Settings shows it again', async 
   await lucy.page.keyboard.press('Escape')
 
   await lucy.press('Τι νέο υπάρχει')
-  await lucy.page.waitForSelector('#news[open]')
-  await lucy.page.keyboard.press('Escape')
-  assert.equal(await newsOpen(lucy), false)
-  assert.equal(await focusedText(lucy), 'Τι νέο υπάρχει')
+  await lucy.sees('Νέα')
+  assert.deepEqual(await updatesListed(lucy), [['18 Δεκεμβρίου', 'Τρία νέα ζωάκια']])
+  await lucy.press('Πίσω')
+  await lucy.sees('Ρυθμίσεις')
   await lucy.press('Πίσω')
   await lucy.sees('Τα χαρτάκια είναι ακόμα στο καπέλο')
   await new Promise((done) => setTimeout(done, 500))
   assert.equal(await newsOpen(lucy), false)
+})
+
+test('Settings lists every update newest first, each with its action, and Back returns to Settings', async () => {
+  await addPeople('Ben')
+  const ben = await returns('Ben')
+  await ben.sees('Names are still in the hat')
+  await ben.page.waitForSelector('#news[open]')
+  await ben.press('Close')
+  await ben.press('Settings')
+  await ben.press('What’s new')
+  await ben.sees('Updates')
+  const days = await ben.page.$$eval('.updates time', (times) => times.map((time) => time.getAttribute('datetime')))
+  assert.deepEqual(days, news.map((entry) => entry.id).sort().reverse(), 'every update, newest first')
+  assert.deepEqual(await updatesListed(ben), [['18 December', 'Three new friends']])
+  assert.equal(await ben.page.$('.updates .sticker'), null, 'an update already seen is not new')
+  await new Promise((done) => setTimeout(done, 500))
+  assert.equal(await newsOpen(ben), false)
+
+  await ben.press('Back')
+  await ben.sees('Settings')
+  await ben.press('What’s new')
+  await ben.sees('Updates')
+  await ben.press('Pick a new animal')
+  await ben.sees('Settings')
+  await ben.page.waitForSelector('#picker[open]')
+  assert.equal(await newsOpen(ben), false)
+})
+
+test('an update not yet seen is marked new on the page, which counts as seeing it', async () => {
+  await addPeople('Ben')
+  const ben = await returns('Ben', { newsSeen: true })
+  await ben.sees('Names are still in the hat')
+  await ben.press('Settings')
+  await ben.page.evaluate(() => localStorage.removeItem('newsSeen'))
+  await ben.press('What’s new')
+  await ben.sees('Updates')
+  assert.equal(await ben.page.$eval('.updates > li:first-child .sticker', (sticker) => sticker.textContent), 'NEW')
+  await new Promise((done) => setTimeout(done, 500))
+  assert.equal(await newsOpen(ben), false, 'the card never opens over the page')
+  await ben.press('Back')
+  await ben.sees('Settings')
+  await ben.press('Back')
+  await ben.sees('Names are still in the hat')
+  await new Promise((done) => setTimeout(done, 500))
+  assert.equal(await newsOpen(ben), false)
+  assert.equal(await ben.page.evaluate(() => localStorage.newsSeen), news[0]!.id)
 })
 
 test('what’s new never covers the curtain, and waits a moment after the match', async () => {
@@ -794,7 +844,7 @@ for (const language of ['en', 'el'] as const) {
     await press(friend, '[data-do=open]', 'match')
     await press(friend, '[data-do=settings]', 'settings')
     await dialog(friend, '[data-do=askDelete]')
-    await dialog(friend, '[data-do=whatsNew]')
+    await press(friend, '[data-do=whatsNew]', 'updates')
 
     const reader = await visit('Maya', '/privacy', { language })
     await fits(reader, 'privacy')

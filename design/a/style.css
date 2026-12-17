@@ -150,7 +150,8 @@ dialog.news[open]::backdrop { animation: fade .3s steps(3); }
 .news header { position: relative; display: flex; justify-content: center; padding-top: 56px; border-radius: 32px 32px 0 0; background: #c5ec4b; }
 .news header::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: url(../sprites/flakes.png) 0 0 / 256px auto; image-rendering: pixelated; animation: fall 14s steps(64) infinite; }
 .news header .round { position: absolute; top: 14px; right: 14px; z-index: 2; }
-.news .sticker { position: absolute; top: 20px; left: 20px; z-index: 2; padding: 5px 12px 6px; border: var(--line); border-radius: 12px; background: #ff8d7d; font: 800 20px/1 var(--display); rotate: -8deg; animation: wiggle 2.4s step-end infinite; }
+.sticker { padding: 5px 12px 6px; border: var(--line); border-radius: 12px; background: #ff8d7d; font: 800 20px/1 var(--display); rotate: -8deg; animation: wiggle 2.4s step-end infinite; }
+.news .sticker { position: absolute; top: 20px; left: 20px; z-index: 2; }
 /* above the snow, and cut off at the ground, so the animals come up out of it */
 .news .cast { position: relative; z-index: 1; display: flex; justify-content: center; margin-bottom: -10px; clip-path: inset(-100vh -100vw 0); }
 .news .cast .sprite { --s: 3; margin: 0 -14px; animation: strip .85s steps(var(--n)) infinite, pop .4s step-end backwards; animation-delay: 0s, .3s; }
@@ -162,7 +163,19 @@ dialog.news[open]::backdrop { animation: fade .3s steps(3); }
 @keyframes wiggle { 0%, 16% { rotate: -8deg; } 8%, 24% { rotate: 4deg; } 32% { rotate: -8deg; } }
 @media (max-width: 379px), (max-height: 700px) { .news .cast .sprite { --s: 2; margin: 0 -8px; } .news header { padding-top: 48px; } }
 @media (min-width: 700px) and (min-height: 760px) { dialog.news { width: 520px; } .news .cast .sprite { --s: 4; margin: 0 -20px; } }
-@media (prefers-reduced-motion: reduce) { dialog.news[open], dialog.news[open]::backdrop, .news header::before, .news .sticker { animation: none; } }
+@media (prefers-reduced-motion: reduce) { dialog.news[open], dialog.news[open]::backdrop, .news header::before, .sticker, .updates > li { animation: none; } }
+
+/* every update: the same cards, one under another, newest first. They step in one after another. */
+.updates { display: flex; flex-direction: column; gap: 22px; max-width: 560px; }
+.updates > li { border: var(--line); border-radius: 32px; overflow: hidden; animation: fade .3s steps(3) backwards; animation-delay: calc(var(--i) * .12s); }
+.updates header { padding-top: 44px; border-radius: 0; }
+.updates .snow { --side: 22px; gap: 8px; flex: none; padding-top: 8px; padding-bottom: 22px; }
+.updates time { font-size: 15px; font-weight: 700; color: #57526a; }
+.updates h2 { font-size: 28px; text-wrap: balance; }
+.updates h2 + * { margin-top: 0; }
+.updates .btn { margin-top: 8px; }
+/* a card is narrower than the pop-up, so on a phone its animals are a size smaller to fit */
+@media (max-width: 459px) { .updates .cast .sprite { --s: 2; margin: 0 -8px; } .updates header { padding-top: 36px; } }
 
 @media (min-height: 830px) and (min-width: 380px) and (orientation: portrait) { .stage:not(.crowd) .sprite { --s: 6; } .stage .prop { margin-left: -62px; z-index: 1; } }
 @media (max-height: 800px) { .stage .sprite { --s: 4; } .stage .prop { --s: 3; margin-left: -26px; } }
@@ -175,7 +188,7 @@ dialog.news[open]::backdrop { animation: fade .3s steps(3); }
   .long .top { justify-content: flex-start; gap: 20px; margin-top: -20px; }
   .long .top h1 { font-size: 60px; }
   .long .top .sprite { --s: 3; }
-  .long .snow > :is(.btn, .problem, .note, p), .columns .btn { max-width: 480px; }
+  .long > .snow > :is(.btn, .problem, .note, p), .columns .btn { max-width: 480px; }
   nav.tabs { justify-content: flex-start; }
   nav.tabs button { flex: none; padding: 0 20px; }
   .rows { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); column-gap: 40px; }

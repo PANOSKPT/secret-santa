@@ -21,7 +21,7 @@ Each person's language, `en` or `el`, is in `members.language`. Emails use it. R
 
 ## Telling friends about an update
 
-Add an entry at the top of `web/news.ts`, in both languages. After the deploy, each friend sees it once on their home screen. Closing it is remembered on that phone only.
+Add an entry at the top of `web/news.ts`, in both languages, with a later date than the one below it. After the deploy, each friend sees it once on their home screen. Closing it is remembered on that phone only. Every entry stays on the Updates page in Settings, newest first.
 To email it too, save the members from the Supabase SQL editor to a file outside the repo:
 
 ```sql
