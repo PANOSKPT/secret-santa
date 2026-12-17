@@ -176,6 +176,9 @@ dialog.news[open]::backdrop { animation: fade .3s steps(3); }
 .updates .btn { margin-top: 8px; }
 /* a card is narrower than the pop-up, so on a phone its animals are a size smaller to fit */
 @media (max-width: 459px) { .updates .cast .sprite { --s: 2; margin: 0 -8px; } .updates header { padding-top: 36px; } }
+/* the sticker gets its own row, so it never covers an ear */
+.updates header:has(.sticker) { padding-top: 64px; }
+.updates .sticker { top: 14px; left: 18px; }
 
 @media (min-height: 830px) and (min-width: 380px) and (orientation: portrait) { .stage:not(.crowd) .sprite { --s: 6; } .stage .prop { margin-left: -62px; z-index: 1; } }
 @media (max-height: 800px) { .stage .sprite { --s: 4; } .stage .prop { --s: 3; margin-left: -26px; } }

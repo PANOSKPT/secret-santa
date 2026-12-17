@@ -289,7 +289,8 @@ function rememberNews() {
 }
 
 const isNew = () => !!news[0] && seenNews() < news[0].id
-const sticker = () => html`<span class="sticker">${words().newSticker}</span>`
+/** The pop-up hides it from screen readers, which read the title first; the Updates page keeps it as news. */
+const sticker = (hidden = false) => html`<span class="sticker" ${hidden && html`aria-hidden="true"`}>${words().newSticker}</span>`
 const cast = (entry: News) => html`<div class="cast" aria-hidden="true">${entry.animals.map((animal) => sprite(animal, 'excited'))}</div>`
 const newsAction = (entry: News) => entry.action && html`<button class="btn" data-do="${entry.action.do}">${entry.action[language()]}</button>`
 
@@ -297,7 +298,7 @@ function openNews() {
   const entry = news[0]
   if (!entry || newsCard.open) return
   const { title, text } = entry[language()]
-  newsCard.innerHTML = html`<header>${sticker()}
+  newsCard.innerHTML = html`<header>${sticker(true)}
     <button type="button" class="round" data-do="closeNews" aria-label="${words().close}">${icon('cross')}</button>${cast(entry)}</header>
     <div class="snow"><h2 id="news-title">${title}</h2><p id="news-text">${text}</p>
     ${newsAction(entry) || html`<button class="btn" data-do="closeNews">${words().gotIt}</button>`}</div>`.text
@@ -312,15 +313,32 @@ const offerNews = () => isNew() && openNews()
 function updatesScreen() {
   const fresh = isNew()
   rememberNews()
-  const day = new Intl.DateTimeFormat(language() === 'el' ? 'el' : 'en-GB', { day: 'numeric', month: 'long' })
-  show('updates', () => scene('sky', html`<div class="bar"><button class="round" data-do="settings" aria-label="${words().back}">${icon('back')}</button></div>
+  show('updates', () => {
+    const day = new Intl.DateTimeFormat(language() === 'el' ? 'el' : 'en-GB', { day: 'numeric', month: 'long' })
+    return scene('sky', html`<div class="bar"><button class="round" data-do="backFromUpdates" aria-label="${words().back}">${icon('back')}</button></div>
     <div class="top"><h1 tabindex="-1">${words().updates}</h1>${sprite('owl', 'idle')}</div>
     <div class="snow"><ol class="updates" role="list">${news.map((entry, i) => {
       const { title, text } = entry[language()]
       return html`<li class="news" style="--i:${i}"><article aria-labelledby="update-${entry.id}"><header>${i === 0 && fresh && sticker()}${cast(entry)}</header>
         <div class="snow"><time datetime="${entry.id}">${day.format(new Date(`${entry.id}T12:00`))}</time>
         <h2 id="update-${entry.id}">${title}</h2><p>${text}</p>${newsAction(entry)}</div></article></li>`
-    })}</ol></div>`, 'long'))
+    })}</ol></div>`, 'long')
+  })
+}
+
+/** What was typed or picked in Settings before opening Updates, so coming back loses nothing. */
+let unsaved: { name: string; animal: string } | undefined
+
+function settingsAgain() {
+  settingsScreen()
+  if (!unsaved) return
+  document.querySelector<HTMLInputElement>('#me [name=name]')!.value = unsaved.name
+  const animal = document.querySelector<HTMLInputElement>(`[name=animal][value="${unsaved.animal}"]`)
+  if (animal && !animal.checked) {
+    animal.checked = true
+    animal.dispatchEvent(new Event('change', { bubbles: true }))
+  }
+  unsaved = undefined
 }
 
 newsCard.addEventListener('click', ({ target }) => target === newsCard && newsCard.close())
@@ -401,10 +419,19 @@ Object.assign(actions, {
   pickAnimal: openPicker,
   closePicker: () => picker().close(),
 
-  whatsNew: updatesScreen,
+  whatsNew() {
+    const form = document.getElementById('me') as HTMLFormElement
+    unsaved = { name: textIn(form, 'name'), animal: textIn(form, 'animal') }
+    updatesScreen()
+  },
   closeNews: () => newsCard.close(),
+  backFromUpdates() {
+    settingsAgain()
+    document.querySelector<HTMLElement>('[data-do=whatsNew]')!.focus()
+  },
   newAnimal() {
-    settingsScreen()
+    if (currentScreen() === 'updates') settingsAgain()
+    else settingsScreen()
     openPicker()
   },
 

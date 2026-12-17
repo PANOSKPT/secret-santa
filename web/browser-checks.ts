@@ -661,6 +661,11 @@ test('Settings lists every update newest first, each with its action, and Back r
   await ben.page.waitForSelector('#news[open]')
   await ben.press('Close')
   await ben.press('Settings')
+  await ben.type('[name=name]', 'Benny')
+  await ben.page.$eval('[name=animal][value=owl]', (owl) => {
+    ;(owl as HTMLInputElement).checked = true
+    owl.dispatchEvent(new Event('change', { bubbles: true }))
+  })
   await ben.press('What’s new')
   await ben.sees('Updates')
   const days = await ben.page.$$eval('.updates time', (times) => times.map((time) => time.getAttribute('datetime')))
@@ -672,6 +677,9 @@ test('Settings lists every update newest first, each with its action, and Back r
 
   await ben.press('Back')
   await ben.sees('Settings')
+  assert.equal(await valueOf(ben, '[name=name]'), 'Benny', 'an unsaved name survives the visit')
+  assert.equal(await ben.page.$eval('[name=animal]:checked', (input) => (input as HTMLInputElement).value), 'owl', 'and so does an unsaved animal')
+  assert.equal(await ben.page.evaluate(() => (document.activeElement as HTMLElement).dataset.do), 'whatsNew', 'focus returns to the link')
   await ben.press('What’s new')
   await ben.sees('Updates')
   await ben.press('Pick a new animal')
