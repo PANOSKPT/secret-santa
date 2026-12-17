@@ -27,7 +27,7 @@ Settings has name, animal, log out and delete account. People stay logged in on 
 | Job | Choice | Cost |
 |---|---|---|
 | Login and database | Supabase | Free |
-| Domain and hosting | Cloudflare | Domain about $10 a year for a .com (check at checkout), hosting free |
+| Domain and hosting | Cloudflare | Free. The owner already has the domain |
 | Email | Resend | Free up to 100 emails a day |
 | Website code | Vite with plain TypeScript | Free |
 
@@ -114,7 +114,7 @@ Stages 1 and 2 can run at the same time. The others go in order. Each is one pul
 
 - [ ] Supabase account with 2 projects, one for testing and one real
 - [ ] Google Cloud project for the login button
-- [ ] Cloudflare account, and buy the domain there
+- [ ] Cloudflare account with the domain
 - [ ] Resend account with the domain verified
 - [ ] Browser libraries installed on this machine, so screens can be tested (needs the computer's admin password)
 
@@ -206,4 +206,4 @@ Checked 2026-12-17.
 - [Google on blocked in-app browsers](https://developers.googleblog.com/en/upcoming-security-changes-to-googles-oauth-20-authorization-endpoint-in-embedded-webviews/)
 - [Bricolage Grotesque](https://github.com/ateliertriay/bricolage) and [Familjen Grotesk](https://github.com/Familjen-Sthlm/Familjen-Grotesk)
 
-From general knowledge, to confirm during setup: the .com price, the iPhone login clearing, Resend's domain requirement, and that Supabase's account refusal also applies to Google's login button. Stage 2 tests the last one.
+From general knowledge, to confirm during setup: the iPhone login clearing, Resend's domain requirement, and that Supabase's account refusal also applies to Google's login button. Stage 2 tests the last one.

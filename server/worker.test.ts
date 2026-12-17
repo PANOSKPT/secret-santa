@@ -1,0 +1,500 @@
+import assert from 'node:assert/strict'
+import { beforeEach, test } from 'node:test'
+import { askHook, asRole, db, expireAccessTokens, googleLogin, PASSWORD, Phone, reset, supabase, visitors } from './stand-ins.ts'
+
+beforeEach(reset)
+
+const NAMES = ['Ada', 'Bob', 'Cat', 'Dan', 'Eve', 'Fay', 'Gus', 'Hal']
+
+/** Ada is the admin. Everyone has joined and been approved. */
+async function group(size: number) {
+  const phones: Phone[] = []
+  for (let i = 0; i < size; i++) phones.push(new Phone(NAMES[i] ?? `Friend${i}`))
+  for (const phone of phones) assert.equal((await phone.login(PASSWORD)).status, 204)
+  const admin = phones[0]!
+  for (const { id } of await people(admin)) await admin.send('POST /api/admin/approve', { id })
+  const ids = Object.fromEntries((await people(admin)).map((p) => [p.name, p.id])) as Record<string, string>
+  return { admin, phones, ids, startDraw: (more = {}) => admin.send('POST /api/admin/draw', { people: Object.values(ids), ...more }) }
+}
+
+type Person = { id: string; name: string; status: string; match: string | null }
+const people = async (admin: Phone): Promise<Person[]> => (await admin.send('GET /api/admin')).body.people
+const overview = async (admin: Phone) => (await admin.send('GET /api/admin')).body
+const reveal = async (admin: Phone): Promise<{ giver: string; receiver: string }[]> =>
+  (await admin.send('GET /api/admin/reveal')).body
+const count = async (from: string) => (await db.query<{ n: number }>(`select count(*)::int n from ${from}`)).rows[0]!.n
+const says = async (reply: Promise<{ status: number; body: any }>, status: number, error: string) => {
+  const { status: actual, body } = await reply
+  assert.deepEqual([actual, body], [status, { error }])
+}
+const passes = async (reply: Promise<{ status: number; body: any }>) => {
+  const { status, body } = await reply
+  assert.equal(status, 204, JSON.stringify(body))
+}
+
+// Joining
+
+test('a new person joins with the password, waits as pending, and is approved by the admin', async () => {
+  const [ada, bob] = [new Phone('Ada'), new Phone('Bob')]
+  await passes(ada.login(PASSWORD))
+  await passes(bob.tryPassword(PASSWORD))
+  await passes(bob.login(PASSWORD))
+  const me = (await bob.send('GET /api/me')).body
+  assert.deepEqual(me, { id: me.id, name: 'Bob', animal: null, status: 'pending', isAdmin: false, match: null })
+
+  await passes(ada.send('POST /api/admin/approve', { id: me.id }))
+  assert.equal((await bob.send('GET /api/me')).body.status, 'approved')
+})
+
+test('someone with an account logs in again without the password', async () => {
+  await passes(new Phone('Bob').login(PASSWORD))
+  const newPhone = new Phone('Bob')
+  await passes(newPhone.login())
+  await passes(newPhone.login('an old password'))
+  assert.equal((await newPhone.send('GET /api/me')).body.name, 'Bob')
+})
+
+test('no account is made through the site without the right password', async () => {
+  await says(new Phone('Bob').login(), 403, 'password-needed')
+  await says(new Phone('Bob').login('wrong'), 403, 'wrong-password')
+  await db.exec('update settings set password_hash = null')
+  await says(new Phone('Bob').login(PASSWORD), 403, 'wrong-password')
+  assert.equal(await count('auth.users'), 0)
+})
+
+test('no account is made directly at Supabase without a join pass, and a pass works once for one email', async () => {
+  const bob = new Phone('Bob')
+  const direct = async (phone: Phone) => (await googleLogin(await phone.googleToken(), phone.cookies.get('__Host-nonce'))).status
+  assert.equal(await direct(bob), 403)
+
+  await db.exec(`insert into join_passes values ('bob@example.com', now() - interval '1 second')`)
+  assert.equal(await direct(bob), 403)
+
+  await db.exec(`update join_passes set expires_at = now() + interval '10 minutes'`)
+  assert.equal(await direct(new Phone('Eve')), 403)
+  assert.ok(await askHook('bob@example.com', 'email'), 'a pass is only for a Google login')
+  assert.equal(await direct(bob), 200)
+
+  await db.exec('delete from auth.users')
+  assert.equal(await direct(bob), 403)
+})
+
+test('a Google login that is not ours, not verified or not for this visit is refused and earns no pass', async () => {
+  const bob = new Phone('Bob')
+  for (const claims of [
+    { aud: 'another-site.apps.googleusercontent.com' },
+    { iss: 'https://accounts.example' },
+    { email_verified: false },
+    { nonce: 'from-another-visit' },
+    { nonce: undefined },
+    { exp: 1 },
+  ]) {
+    await says(bob.login(PASSWORD, claims), 401, 'google-login-failed')
+  }
+  await says(bob.login(PASSWORD, {}, 'stranger'), 401, 'google-login-failed')
+  await says(bob.send('POST /api/login', { password: PASSWORD }), 401, 'google-login-failed')
+  const stolen = await bob.googleToken()
+  await says(new Phone('Eve').send('POST /api/login', { idToken: stolen, password: PASSWORD }), 401, 'google-login-failed')
+  assert.equal(await count('join_passes'), 0)
+  assert.equal(await count('auth.users'), 0)
+  await passes(bob.login(PASSWORD))
+})
+
+test('every password check needs a passed Turnstile check', async () => {
+  const bob = new Phone('Bob')
+  await says(bob.send('POST /api/password', { password: PASSWORD, turnstile: 'robot' }), 403, 'not-human')
+  await says(bob.send('POST /api/password', { password: PASSWORD }), 403, 'not-human')
+  await says(bob.send('POST /api/login', { idToken: await bob.googleToken(), password: PASSWORD }), 403, 'not-human')
+  assert.equal(await count('auth.users'), 0)
+})
+
+test('a visitor sending too many requests is refused, and others are not', async () => {
+  const [ada, bob] = [new Phone('Ada'), new Phone('Bob')]
+  visitors.tooFast = bob.ip
+  await says(bob.login(PASSWORD), 429, 'too-fast')
+  await passes(ada.login(PASSWORD))
+})
+
+// Wrong passwords
+
+test('after 5 wrong tries even the right password is refused for a full 15 minutes', async () => {
+  const bob = new Phone('Bob')
+  for (let i = 0; i < 4; i++) await says(bob.tryPassword('wrong'), 403, 'wrong-password')
+  await later('14 minutes')
+  await says(bob.login('wrong'), 403, 'wrong-password')
+  await says(bob.tryPassword(PASSWORD), 429, 'too-many-tries')
+  await says(bob.login(PASSWORD), 429, 'too-many-tries')
+
+  const neighbour = new Phone('Cat')
+  neighbour.ip = bob.ip.replace('::1', '::2')
+  await says(neighbour.tryPassword(PASSWORD), 429, 'too-many-tries')
+  await passes(new Phone('Dan').tryPassword(PASSWORD))
+
+  await later('14 minutes')
+  await says(bob.tryPassword(PASSWORD), 429, 'too-many-tries')
+  await later('1 minute')
+  await passes(bob.tryPassword(PASSWORD))
+})
+
+test('wrong tries sent at the same moment are all counted', async () => {
+  const bob = new Phone('Bob')
+  const replies = await Promise.all(Array.from({ length: 20 }, () => bob.tryPassword('wrong')))
+  assert.equal(replies.filter((r) => r.body.error === 'wrong-password').length, 5)
+  assert.equal(replies.filter((r) => r.body.error === 'too-many-tries').length, 15)
+  await says(bob.tryPassword(PASSWORD), 429, 'too-many-tries')
+})
+
+test('100 wrong tries in an hour from many addresses stop everyone, and old rows are cleaned up', async () => {
+  await db.exec(`insert into password_tries select 'address ' || n from generate_series(1, 99) n`)
+  await says(new Phone('Bob').tryPassword('wrong'), 403, 'wrong-password')
+  await says(new Phone('Cat').tryPassword(PASSWORD), 429, 'too-many-tries')
+  await later('61 minutes')
+  await passes(new Phone('Cat').tryPassword(PASSWORD))
+  assert.equal(await count('password_tries'), 0)
+})
+
+test('the password and addresses are stored scrambled', async () => {
+  const { admin } = await group(1)
+  await says(admin.send('POST /api/admin/password', { password: 'short' }), 400, 'password-too-short')
+  await passes(admin.send('POST /api/admin/password', { password: 'sleigh ride' }))
+  const bob = new Phone('Bob')
+  await says(bob.login(PASSWORD), 403, 'wrong-password')
+  const stored = JSON.stringify([(await db.query('select * from settings')).rows, (await db.query('select * from password_tries')).rows])
+  assert.match(stored, /\$2a\$10\$/)
+  assert.ok(!stored.includes('sleigh') && !stored.includes(bob.ip.split('::')[0]!), stored)
+  await passes(bob.login('sleigh ride'))
+  assert.equal((await admin.send('GET /api/me')).status, 200)
+})
+
+const later = (time: string) => db.exec(`update password_tries set tried_at = tried_at - interval '${time}'`)
+
+// Staying logged in
+
+test('login cookies are unreadable to scripts, and renew themselves', async () => {
+  const bob = new Phone('Bob')
+  const { setCookies } = await bob.login(PASSWORD)
+  for (const cookie of setCookies) assert.match(cookie, /^__Host-\w+=.*; Path=\/; HttpOnly; Secure; SameSite=Lax; /)
+
+  expireAccessTokens()
+  const renewed = await bob.send('GET /api/me')
+  assert.equal(renewed.body.name, 'Bob')
+  assert.equal(renewed.setCookies.length, 2)
+
+  bob.cookies.delete('__Host-access')
+  assert.equal((await bob.send('GET /api/me')).body.name, 'Bob')
+})
+
+test('an outage logs nobody out', async () => {
+  const bob = new Phone('Bob')
+  await bob.login(PASSWORD)
+  bob.cookies.delete('__Host-access')
+  supabase.isDown = true
+  await says(bob.send('GET /api/me'), 503, 'try-again')
+  supabase.isDown = false
+  assert.equal((await bob.send('GET /api/me')).body.name, 'Bob')
+})
+
+test('logging out ends the login itself, not only the cookie', async () => {
+  const bob = new Phone('Bob')
+  await bob.login(PASSWORD)
+  const copy = new Phone('Bob')
+  for (const [name, value] of bob.cookies) copy.cookies.set(name, value)
+  await passes(bob.send('POST /api/logout'))
+  assert.equal(bob.cookies.size, 0)
+  await says(bob.send('GET /api/me'), 401, 'logged-out')
+  await says(copy.send('GET /api/me'), 401, 'logged-out')
+})
+
+test('logging out an hour later still ends the login', async () => {
+  const bob = new Phone('Bob')
+  await bob.login(PASSWORD)
+  const copy = new Phone('Bob')
+  for (const [name, value] of bob.cookies) copy.cookies.set(name, value)
+  expireAccessTokens()
+  bob.cookies.delete('__Host-access')
+  await passes(bob.send('POST /api/logout'))
+  await says(copy.send('GET /api/me'), 401, 'logged-out')
+})
+
+test('changes sent from another site are refused', async () => {
+  const { admin, ids } = await group(2)
+  for (const origin of ['https://evil.example', 'null', null]) {
+    await says(admin.send('POST /api/admin/remove', { id: ids.Bob }, origin), 403, 'bad-origin')
+    await says(admin.send('DELETE /api/me', undefined, origin), 403, 'bad-origin')
+  }
+  assert.equal((await people(admin)).length, 2)
+})
+
+test('a member changes their name and animal, within limits', async () => {
+  const bob = new Phone('Bob')
+  await bob.login(PASSWORD)
+  assert.deepEqual((await bob.send('PATCH /api/me', { name: ' Μπάμπης ', animal: 'bear' })).body, { name: 'Μπάμπης', animal: 'bear' })
+  assert.deepEqual((await bob.send('PATCH /api/me', { animal: 'cat' })).body, { name: 'Μπάμπης', animal: 'cat' })
+  for (const bad of [{ name: ' ' }, { name: 'x'.repeat(41) }, { animal: 'wolf' }]) {
+    await says(bob.send('PATCH /api/me', bad), 400, 'bad-request')
+  }
+})
+
+// Privacy
+
+test('a member asking the database directly gets their own row and match, and nothing else', async () => {
+  const { admin, ids, startDraw } = await group(5)
+  await admin.send('POST /api/admin/rules', { a: ids.Cat, b: ids.Dan, type: 'block' })
+  await passes(startDraw())
+  await passes(startDraw({ redraw: true }))
+  const bob = ids.Bob!
+  const mine = (await reveal(admin)).find((m) => m.giver === bob)!
+  const asBob = (sql: string) => asRole('authenticated', bob, sql)
+
+  assert.deepEqual(await asBob('select id, email from members'), [{ id: bob, email: 'bob@example.com' }])
+  assert.deepEqual(await asBob('select giver, receiver from matches'), [mine])
+  const [opened] = await asBob('select open_match() as match')
+  assert.deepEqual(opened!.match, { name: Object.keys(ids).find((name) => ids[name] === mine.receiver), animal: null })
+
+  for (const table of ['pair_rules', 'draws', 'emails', 'settings', 'join_passes', 'password_tries']) {
+    await assert.rejects(asBob(`select * from ${table}`), /permission denied/, table)
+  }
+  for (const change of [
+    'update members set is_admin = true',
+    'update matches set opened_at = now()',
+    'delete from matches',
+    `insert into members (id, email, name) values (gen_random_uuid(), 'x', 'x')`,
+    'select draw_state()',
+    'select admin_overview()',
+    `select check_password('x', '1.1.1.1', 'eve@example.com')`,
+    `select add_member(auth.uid(), 'x', 'x', true)`,
+    `select before_user_created('{}')`,
+  ]) {
+    await assert.rejects(asBob(change), /permission denied/, change)
+  }
+})
+
+test('someone who is not logged in gets nothing from the database', async () => {
+  await group(3)
+  const { rows } = await db.query<{ name: string }>(`select relname as name from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r'`)
+  assert.equal(rows.length, 8)
+  for (const { name } of rows) await assert.rejects(asRole('anon', null, `select * from ${name}`), /permission denied/, name)
+  const functions = await db.query<{ name: string }>(
+    `select proname as name from pg_proc where pronamespace = 'public'::regnamespace and has_function_privilege('anon', oid, 'execute')`,
+  )
+  assert.deepEqual(functions.rows, [])
+})
+
+const ADMIN_ROUTES = [
+  'GET /api/admin',
+  'POST /api/admin/approve',
+  'POST /api/admin/remove',
+  'POST /api/admin/password',
+  'POST /api/admin/rules',
+  'DELETE /api/admin/rules',
+  'POST /api/admin/draw',
+  'GET /api/admin/reveal',
+  'GET /api/admin/no-such-route',
+]
+
+test('every admin route refuses members, pending people and strangers, and hints at nothing', async () => {
+  const { admin, phones, ids, startDraw } = await group(4)
+  await startDraw()
+  const pending = new Phone('Zoe')
+  await pending.login(PASSWORD)
+  const before = await overview(admin)
+  const body = { id: ids.Cat, a: ids.Bob, b: ids.Cat, type: 'block', password: 'taken over', people: Object.values(ids), redraw: true }
+  for (const route of ADMIN_ROUTES) {
+    const sent = route.startsWith('GET') ? undefined : body
+    await says(phones[1]!.send(route, sent), 403, 'not-allowed')
+    await says(pending.send(route, sent), 403, 'not-allowed')
+    await says(new Phone('Eve').send(route, sent), 401, 'logged-out')
+  }
+  assert.deepEqual(await overview(admin), before)
+  await passes(new Phone('Yan').login(PASSWORD))
+})
+
+test('no reply to a member names anyone but their own match, and admin replies hide matches', async () => {
+  const { admin, phones, ids, startDraw } = await group(6)
+  const drawn = await startDraw()
+  const bob = phones[1]!
+  const theirs = (await reveal(admin)).find((m) => m.giver === ids.Bob)!.receiver
+  const before = JSON.stringify((await bob.send('GET /api/me')).body)
+  for (const [name, id] of Object.entries(ids)) if (id !== ids.Bob) assert.ok(!before.includes(name) && !before.includes(id))
+
+  const replies = [
+    await bob.send('GET /api/me'),
+    await bob.send('POST /api/match'),
+    await bob.send('PATCH /api/me', { animal: 'cat' }),
+    await bob.send('GET /api/nonce'),
+    await bob.send('GET /api/admin/reveal'),
+    await bob.send('GET /api/matches'),
+    await bob.send('DELETE /api/me'),
+  ]
+  const text = JSON.stringify(replies)
+  assert.match(text, /"name":/)
+  for (const [name, id] of Object.entries(ids)) {
+    if (id !== ids.Bob && id !== theirs) assert.ok(!text.includes(`"${name}"`), name)
+    if (id !== ids.Bob) assert.ok(!text.includes(id), name)
+  }
+  assert.doesNotMatch(text, /receiver|giver|@example/)
+  assert.doesNotMatch(JSON.stringify([drawn, await overview(admin)]), /receiver|giver/)
+})
+
+// The draw
+
+test('each person opens only their own match, and the admin sees who has opened', async () => {
+  const { admin, phones, ids, startDraw } = await group(5)
+  await admin.send('POST /api/admin/rules', { a: ids.Dan, b: ids.Bob, type: 'force' })
+  await says(phones[1]!.send('POST /api/match'), 404, 'no-match')
+  await passes(startDraw())
+
+  const all = await reveal(admin)
+  assert.deepEqual(all.map((m) => m.giver).sort(), Object.values(ids).sort())
+  assert.equal((await phones[1]!.send('GET /api/me')).body.match, 'sealed')
+  for (const phone of phones) {
+    const { receiver } = all.find((m) => m.giver === ids[phone.name])!
+    assert.equal(ids[(await phone.send('POST /api/match')).body.name], receiver)
+    assert.deepEqual((await people(admin)).filter((p) => p.match === 'opened').map((p) => p.name), phones.slice(0, phones.indexOf(phone) + 1).map((p) => p.name))
+  }
+  assert.equal((await phones[1]!.send('GET /api/me')).body.match, 'opened')
+  assert.equal((await phones[1]!.send('POST /api/match')).body.name, 'Dan')
+})
+
+test('a draw is refused with its reason, and a redraw only happens when asked for', async () => {
+  const { admin, ids, startDraw } = await group(3)
+  const pending = new Phone('Zoe')
+  await pending.login(PASSWORD)
+  const { id } = (await pending.send('GET /api/me')).body
+  await says(startDraw({ people: [...Object.values(ids), id] }), 400, 'not-approved')
+  await says(startDraw({ people: undefined }), 400, 'not-approved')
+  await says(startDraw({ people: [ids.Ada, ids.Bob] }), 422, 'too-few-people')
+
+  await passes(admin.send('POST /api/admin/rules', { a: ids.Bob, b: ids.Ada, type: 'block' }))
+  await says(startDraw(), 422, 'too-many-blocks')
+  await passes(admin.send('POST /api/admin/rules', { a: ids.Ada, b: ids.Bob, type: 'force' }))
+  assert.equal((await overview(admin)).rules.length, 1)
+  await says(startDraw(), 422, 'too-few-people')
+  await passes(admin.send('DELETE /api/admin/rules', { a: ids.Bob, b: ids.Ada }))
+  await says(admin.send('POST /api/admin/rules', { a: ids.Bob, b: ids.Bob, type: 'block' }), 400, 'bad-request')
+  assert.equal((await overview(admin)).draw, null)
+
+  await passes(startDraw())
+  await says(startDraw(), 409, 'already-drawn')
+  await passes(startDraw({ redraw: true }))
+})
+
+test('draws started at the same moment leave exactly one', async () => {
+  const { admin, startDraw } = await group(4)
+  for (const redraw of [false, true]) {
+    const replies = await Promise.all(Array.from({ length: 5 }, () => startDraw({ redraw })))
+    assert.equal(replies.filter((r) => r.status === 204).length, 1, JSON.stringify(replies))
+    assert.equal(await count('draws where is_current'), 1)
+    assert.equal((await reveal(admin)).length, 4)
+  }
+})
+
+test('a draw of 30 people takes under 1 second', async () => {
+  const { admin, startDraw } = await group(30)
+  const start = performance.now()
+  await passes(startDraw())
+  const took = performance.now() - start
+  assert.ok(took < 1000, `${took} ms`)
+  assert.equal((await reveal(admin)).length, 30)
+})
+
+// Leaving
+
+test('when someone deletes their account, only the person buying for them gets a new match', async () => {
+  const { admin, phones, ids, startDraw } = await group(5)
+  const bob = phones[1]!
+  await admin.send('POST /api/admin/rules', { a: ids.Bob, b: ids.Cat, type: 'block' })
+  await passes(startDraw())
+  for (const phone of phones) await phone.send('POST /api/match')
+  const before = await reveal(admin)
+  const giver = before.find((m) => m.receiver === ids.Bob)!.giver
+  const receiver = before.find((m) => m.giver === ids.Bob)!.receiver
+
+  await passes(bob.send('DELETE /api/me'))
+  const expected = before.filter((m) => m.giver !== ids.Bob).map((m) => (m.giver === giver ? { giver, receiver } : m))
+  assert.deepEqual(await reveal(admin), expected)
+  const { people: left, rules, draw } = await overview(admin)
+  assert.deepEqual(left.filter((p: Person) => p.match === 'sealed').map((p: Person) => p.id), [giver])
+  assert.deepEqual([left.length, rules.length, draw.needsRedraw], [4, 0, false])
+
+  assert.equal(await count('auth.users'), 4)
+  assert.equal(bob.cookies.size, 0)
+  await says(bob.login(), 403, 'password-needed')
+})
+
+test('a login copied before the account was deleted stops working at once', async () => {
+  const { phones } = await group(2)
+  const copy = new Phone('Bob')
+  for (const [name, value] of phones[1]!.cookies) copy.cookies.set(name, value)
+  await passes(phones[1]!.send('DELETE /api/me'))
+  await says(copy.send('GET /api/me'), 401, 'logged-out')
+})
+
+test('when one of a forced pair is removed, the partner joins the loop', async () => {
+  const { admin, ids, startDraw } = await group(6)
+  await admin.send('POST /api/admin/rules', { a: ids.Bob, b: ids.Cat, type: 'force' })
+  await passes(startDraw())
+  await passes(admin.send('POST /api/admin/remove', { id: ids.Bob }))
+  const left = Object.values(ids).filter((id) => id !== ids.Bob).sort()
+  const after = await reveal(admin)
+  assert.deepEqual(after.map((m) => m.giver).sort(), left)
+  assert.deepEqual(after.map((m) => m.receiver).sort(), left)
+  assert.equal(await count(`emails where type = 'match-changed' and version = 2`), 2)
+  assert.equal((await overview(admin)).draw.needsRedraw, false)
+})
+
+test('when no repair is allowed, the person still goes and the admin is told to redraw', async () => {
+  const { admin, phones, ids, startDraw } = await group(4)
+  await passes(startDraw())
+  const all = await reveal(admin)
+  const giver = all.find((m) => m.receiver === ids.Bob)!.giver
+  const receiver = all.find((m) => m.giver === ids.Bob)!.receiver
+  await admin.send('POST /api/admin/rules', { a: giver, b: receiver, type: 'block' })
+
+  await passes(phones[1]!.send('DELETE /api/me'))
+  const { people: left, draw } = await overview(admin)
+  assert.deepEqual([left.length, draw.needsRedraw], [3, true])
+  await passes(admin.send('DELETE /api/admin/rules', { a: giver, b: receiver }))
+  await passes(startDraw({ people: left.map((p: Person) => p.id), redraw: true }))
+  assert.equal((await overview(admin)).draw.needsRedraw, false)
+})
+
+test('people leaving and a redraw at the same moment never leave a broken draw', async () => {
+  const { admin, phones, ids, startDraw } = await group(8)
+  await passes(startDraw())
+  const leavers = phones.slice(1, 3)
+  const stay = phones.filter((p) => !leavers.includes(p)).map((p) => ids[p.name]!)
+  const [redrawn, ...left] = await Promise.all([
+    startDraw({ people: stay, redraw: true }),
+    ...leavers.map((p) => p.send('DELETE /api/me')),
+  ])
+  assert.ok([204, 409].includes(redrawn.status))
+  for (const reply of left) assert.equal(reply.status, 204, JSON.stringify(reply.body))
+  const after = await reveal(admin)
+  assert.deepEqual(after.map((m) => m.giver).sort(), stay.sort())
+  assert.deepEqual(after.map((m) => m.receiver).sort(), stay)
+})
+
+test('the only admin cannot leave', async () => {
+  const { admin } = await group(3)
+  await says(admin.send('DELETE /api/me'), 409, 'only-admin')
+  assert.equal((await admin.send('GET /api/me')).status, 200)
+})
+
+// Emails
+
+test('each match queues one email, and a changed match queues one more', async () => {
+  const { admin, phones, ids, startDraw } = await group(4)
+  const queued = async () =>
+    (await db.query<{ type: string; n: number }>(
+      `select type, count(*)::int n from emails join draws on draws.id = draw_id where is_current and status = 'queued' group by type order by type`,
+    )).rows
+  await passes(startDraw())
+  assert.deepEqual(await queued(), [{ type: 'match-ready', n: 4 }])
+  await assert.rejects(db.exec('insert into emails select * from emails'), /duplicate key/)
+  await passes(phones[1]!.send('DELETE /api/me'))
+  assert.deepEqual(await queued(), [{ type: 'match-changed', n: 1 }, { type: 'match-ready', n: 3 }])
+  await passes(startDraw({ people: [ids.Ada, ids.Cat, ids.Dan], redraw: true }))
+  assert.deepEqual(await queued(), [{ type: 'match-changed', n: 3 }])
+  assert.equal((await reveal(admin)).length, 3)
+})

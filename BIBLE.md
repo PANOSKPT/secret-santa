@@ -18,15 +18,17 @@ Last updated 2026-12-17.
 - [x] Private GitHub repo
 - [x] Plan written
 - [x] Owner approves the plan
-- [ ] Stage 0: accounts and domain
-- [ ] Stage 1: design (in progress: 2 clickable versions for the owner to pick from)
-- [ ] Stage 2: database and draw (in progress: draw logic first)
-- [ ] Stage 3: joining and login
+- [ ] Stage 0: accounts and domain (Supabase and Cloudflare connected, address chosen; Google and Resend still to do)
+- [x] Stage 1: design (the snow stage, in `design/`)
+- [x] Stage 2: database and draw (reviewed, and checked against the real Supabase project)
+- [ ] Stage 3: joining and login (in progress)
 - [ ] Stage 4: admin tab and reveal
 - [ ] Stage 5: emails
 - [ ] Stage 6: launch
 
-**Next step:** owner picks a design version. Stage 0 accounts are needed before the database can go live.
+**Next step:** build the screens, then connect Google, Turnstile and Cloudflare. See `server/README.md`.
+The Supabase project is `Secret-Santa`, in Ireland. The database is loaded, new accounts are blocked without a join pass, and email login is off. It holds no people and no group password yet.
+The domain had no website or email on 2026-12-17. Only add records for `santa` and names under it.
 
 ## Decisions
 
@@ -42,8 +44,8 @@ Chosen by the owner:
 | Deleting an account after the draw | The gap is fixed automatically and the affected people are emailed |
 | Extras | No budget and no wishlists |
 | Language | English |
-| Address | A subdomain, probably `santa.panoskpt.com`. Domain not bought yet |
-| Look | Cute animated pixel-art animals in winter gear, on a clean, colorful, minimal layout with an ink-trap font |
+| Address | `santa.mphkamelathos.gr`. The owner already has the domain in Cloudflare |
+| Look | Cute animated pixel-art animals in winter gear, on a clean, colorful, minimal layout with an ink-trap font. Version A, the snow stage |
 
 Approved with the plan: Supabase (login and database), Cloudflare (domain and hosting), Resend (email), Vite with plain TypeScript.
 
@@ -55,6 +57,12 @@ Approved with the plan: Supabase (login and database), Cloudflare (domain and ho
 4. Design work goes to a design subagent. Every stage gets a review by a fresh agent that did not write the code.
 5. Ask for secrets through the private secret form, never in chat. Never commit them.
 6. Ask before deploying, emailing real people, or deleting data.
+7. Run subagents at high reasoning or lower. Tell each one this computer has only 4 GB of RAM: run one heavy thing at a time (tests, browser, database) and stop it when done.
+
+Checks: `npm run check` for types, `npm test` for tests. Node runs the TypeScript directly.
+
+If a push over 1 MB fails with HTTP 401, use `git -c http.postBuffer=10485760 push`.
+Server code must stay under 10 ms of computing time per request, which is Cloudflare's free limit.
 
 ## Design references
 

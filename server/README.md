@@ -1,0 +1,29 @@
+# Server setup
+
+`worker.ts` serves the site and the API. `supabase.ts` holds the login cookies and the calls to Supabase. `stand-ins.ts` is only for tests.
+
+Do this once for the test project and once for the real one. Setting names are in `.dev.vars.example`. Set each with `npx wrangler secret put NAME`.
+
+1. **Google:** in Google Cloud, set up the consent screen with only the email and profile scopes, then publish it. Create an OAuth client of type "Web application" with the site's address as an authorized JavaScript origin. Its ID is `GOOGLE_CLIENT_ID`. The client secret is only needed if Supabase insists on one.
+2. **Supabase:** create a project, then run every file in `supabase/migrations` in order. Under Authentication:
+   - turn on Google and add the client ID
+   - turn email login off, but keep "Allow new users to sign up" on, because our hook decides
+   - under Rate Limits, turn on IP address forwarding, or all friends share one login limit
+   - set the Before User Created hook to the Postgres function `public.before_user_created`
+3. **First password:** run `select public.set_password('...')` in the Supabase SQL editor. It needs at least 8 characters. Later changes happen in the admin tab.
+4. **Cloudflare Turnstile:** add a widget for the site's address. The page uses the site key, and `TURNSTILE_SECRET_KEY` is the secret.
+5. **Admin:** `ADMIN_EMAIL` is the Google email that becomes admin when it logs in. It still needs the group password the first time.
+6. **Cloudflare protection:** turn on Bot Fight Mode for the domain. `wrangler.jsonc` already limits each visitor and keeps the site off `workers.dev`, which would bypass this.
+7. **Deploy:** build the site into `dist`, then run `npx wrangler deploy`.
+
+## Checked on the real Supabase project, 2026-12-17
+
+A stranger signing up directly is refused with 403, members and the public key cannot read other people's data, logout ends the login, 40 wrong passwords at once count 5, and 10 redraws at once leave one current draw.
+
+## Still to prove with real accounts
+
+- Supabase accepts Google's token with our nonce
+- `sb-forwarded-for` gives each visitor their own Supabase login limit
+- Turnstile accepts real people. The page needs a new Turnstile token for the password and again for the login
+- Each request stays under 10 ms of computing time on Cloudflare
+- Cookies keep people logged in on real iPhones and Android phones
