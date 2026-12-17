@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict'
+import { once } from 'node:events'
+import { get, type IncomingMessage } from 'node:http'
 import { after, afterEach, beforeEach, test } from 'node:test'
-import { db, PASSWORD, reset } from '../server/stand-ins.ts'
-import { closeSite, Visitor } from './browser-site.ts'
+import { message } from '../server/emails.ts'
+import { db, PASSWORD, reset, resend } from '../server/stand-ins.ts'
+import { closeSite, site, Visitor } from './browser-site.ts'
 
 const open: Visitor[] = []
 async function visit(...args: Parameters<typeof Visitor.open>) {
@@ -332,6 +335,35 @@ test('the security policy is sent with the page', async () => {
   const friend = await visit('Maya')
   const { headers } = await friend.page.evaluate(async () => ({ headers: (await fetch('/')).headers.get('content-security-policy') }))
   assert.match(headers!, /^default-src 'none'; script-src 'self' https:\/\/accounts\.google\.com\/gsi\/client https:\/\/challenges\.cloudflare\.com;/)
+})
+
+test('the admin sees which emails were not sent and sends them again', async () => {
+  const admin = await joinAdmin()
+  await addPeople('Ben', 'Lucy')
+  resend.isDown = true
+  await drawNames(admin)
+  await admin.waitForText('3 emails weren’t sent.')
+  await admin.waitForText('Not opened yet · email not sent')
+  await admin.press('Send again')
+  await admin.waitForText('3 emails weren’t sent.')
+  resend.isDown = false
+  await admin.press('Send again')
+  await admin.waitForText('Emails sent.')
+  assert.doesNotMatch(await admin.text(), /not sent|Send again/)
+  assert.equal(resend.sent.length, 3)
+})
+
+test('the pictures and fonts in the emails are on the site', async () => {
+  for (const type of ['match-ready', 'needs-redraw'] as const) {
+    for (const animal of ['cat', 'reindeer', 'penguin', 'bear', null]) {
+      const { html } = message({ draw_id: 1, member_id: '', type, version: 1, email: '', name: '', animal, language: 'en', told_before: true }, new URL(site))
+      for (const [file] of html.matchAll(/http[^")]*\/email\/[^")]+/g)) {
+        const [{ headers }] = (await once(get(file, { agent: false }), 'response')) as [IncomingMessage]
+        assert.match(headers['content-type']!, /^(image\/gif|font\/woff2)$/, file)
+        assert.equal(headers['access-control-allow-origin'], '*')
+      }
+    }
+  }
 })
 
 test('without a connection the site says so and recovers', async () => {

@@ -3,7 +3,7 @@
 The look the owner chose. The real site in `../web` uses the sprites, the fonts, `base.css` and `a/style.css` from here, so a change to them changes both. Its screens are in `web/`, not in `a/views.js`.
 
 Open `a/index.html` in a browser. The dashed bar at the top is for the prototype only and jumps to any screen.
-The group password is `snowball`. Everything is fake data. The email is `a/email.html`.
+The group password is `snowball`. Everything is fake data. The emails are in `../server/emails.ts`.
 
 - Every screen is a small snowy scene: one flat sky colour, a full-body animal, and white snow that holds everything you tap.
 - Headings are left-aligned. The main button is a black pill.

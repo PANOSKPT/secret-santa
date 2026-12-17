@@ -1,9 +1,10 @@
 import { createRemoteJWKSet, jwtVerify } from 'jose'
 import { draw, repair, type Match, type Rules } from '../src/draw.ts'
+import { sendEmails, sha256 } from './emails.ts'
 import { Refusal, Visit, type Env, type Login } from './supabase.ts'
 
 type Body = Record<string, any>
-type Handler = (visit: Visit, body: Body, env: Env) => Promise<unknown>
+type Handler = (visit: Visit, body: Body, env: Env, site: URL) => Promise<unknown>
 type Me = { id: string; isAdmin: boolean }
 type DrawState = { draw: number | null; people: string[]; rules: Rules; matches: Match[] }
 
@@ -64,9 +65,10 @@ const routes: Record<string, Handler> = {
     return visit.asMember('update_me', { p_name: name, p_animal: animal, p_language: language })
   },
 
-  async 'DELETE /api/me'(visit) {
+  async 'DELETE /api/me'(visit, _, env, site) {
     await removeMember(visit, (await whoIs(visit)).id)
     visit.forgetLogin()
+    await sendEmails(visit, env, site)
   },
 
   async 'POST /api/match'(visit) {
@@ -83,8 +85,9 @@ const routes: Record<string, Handler> = {
     await visit.asServer('approve_member', { p_member: id })
   },
 
-  async 'POST /api/admin/remove'(visit, { id }) {
+  async 'POST /api/admin/remove'(visit, { id }, env, site) {
     await removeMember(visit, id)
+    await sendEmails(visit, env, site)
   },
 
   async 'POST /api/admin/password'(visit, { password }) {
@@ -99,7 +102,7 @@ const routes: Record<string, Handler> = {
     await visit.asServer('delete_rule', { p_a: a, p_b: b })
   },
 
-  async 'POST /api/admin/draw'(visit, { people, redraw }) {
+  async 'POST /api/admin/draw'(visit, { people, redraw }, env, site) {
     const seen = await visit.asServer<DrawState>('draw_state')
     if (seen.draw !== null && redraw !== true) throw new Refusal(409, 'already-drawn')
     if (!Array.isArray(people) || !people.every((id) => seen.people.includes(id))) {
@@ -108,6 +111,11 @@ const routes: Record<string, Handler> = {
     const drawn = draw(people, seen.rules)
     if ('problem' in drawn) throw new Refusal(422, drawn.problem)
     refuseIf(await visit.asServer('save_draw', { p_seen: seen, p_matches: drawn.matches }), 409)
+    await sendEmails(visit, env, site)
+  },
+
+  async 'POST /api/admin/emails'(visit, _, env, site) {
+    await sendEmails(visit, env, site)
   },
 
   async 'GET /api/admin/reveal'(visit) {
@@ -116,10 +124,13 @@ const routes: Record<string, Handler> = {
 }
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, context: { waitUntil(work: Promise<unknown>): void }): Promise<Response> {
     const visit = new Visit(request, env)
     try {
-      return respond(visit, 200, await handle(request, visit, env))
+      const work = handle(request, visit, env)
+      // Closing the page halfway must not stop a draw or its emails.
+      context.waitUntil(work.catch(() => {}))
+      return respond(visit, 200, await work)
     } catch (error) {
       if (error instanceof Refusal) return respond(visit, error.status, { error: error.code })
       console.error(error)
@@ -131,7 +142,8 @@ export default {
 async function handle(request: Request, visit: Visit, env: Env) {
   if (!(await env.VISITOR_LIMIT.limit({ key: visit.ip })).success) throw new Refusal(429, 'too-fast')
 
-  const { origin, pathname } = new URL(request.url)
+  const site = new URL(request.url)
+  const { origin, pathname } = site
   if (request.method !== 'GET' && request.headers.get('origin') !== origin) throw new Refusal(403, 'bad-origin')
 
   // Checked before looking up the route, so nobody else can learn which admin routes exist.
@@ -139,7 +151,7 @@ async function handle(request: Request, visit: Visit, env: Env) {
 
   const route = `${request.method} ${pathname}`
   if (!Object.hasOwn(routes, route)) throw new Refusal(404, 'not-found')
-  return routes[route]!(visit, await readBody(request), env)
+  return routes[route]!(visit, await readBody(request), env, site)
 }
 
 async function readBody(request: Request): Promise<Body> {
@@ -211,9 +223,4 @@ async function removeMember(visit: Visit, id: string) {
     })
     if (problem !== 'draw-changed' || attempt === 3) return refuseIf(problem, 409)
   }
-}
-
-async function sha256(text: string) {
-  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
-  return Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, '0')).join('')
 }

@@ -5,8 +5,8 @@
   "scripts": {
     "check": "tsc",
     "test": "node --test",
-    "build": "vite build web",
-    "test:browser": "vite build web && node --test web/browser-checks.ts"
+    "build": "vite build web && mkdir dist/email && cp design/sprites/*-excited.gif design/sprites/*-sad.gif design/fonts/*.woff2 dist/email",
+    "test:browser": "npm run build && node --test web/browser-checks.ts"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.3",

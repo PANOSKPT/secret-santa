@@ -1,6 +1,6 @@
 # Server setup
 
-`worker.ts` serves the site and the API. `supabase.ts` holds the login cookies and the calls to Supabase. `stand-ins.ts` is only for tests.
+`worker.ts` serves the site and the API. `supabase.ts` holds the login cookies and the calls to Supabase. `emails.ts` writes and sends the emails. `stand-ins.ts` is only for tests.
 
 Do this once for the test project and once for the real one. Setting names are in `.dev.vars.example`. Set each with `npx wrangler secret put NAME`.
 
@@ -13,10 +13,11 @@ Do this once for the test project and once for the real one. Setting names are i
 3. **First password:** run `select public.set_password('...')` in the Supabase SQL editor. It needs at least 8 characters. Later changes happen in the admin tab.
 4. **Cloudflare Turnstile:** add a widget for the site's address. The page uses the site key, and `TURNSTILE_SECRET_KEY` is the secret.
 5. **Admin:** `ADMIN_EMAIL` is the Google email that becomes admin when it logs in. It still needs the group password the first time.
-6. **Cloudflare protection:** turn on Bot Fight Mode for the domain. `wrangler.jsonc` already limits each visitor and keeps the site off `workers.dev`, which would bypass this.
-7. **Deploy:** build the site into `dist`, then run `npx wrangler deploy`.
+6. **Resend:** verify the site's address as a domain. `RESEND_KEY` is a key that can only send, from that domain. Emails come from `hello@` the site's address.
+7. **Cloudflare protection:** `wrangler.jsonc` limits each visitor. Leave Bot Fight Mode off. The free plan applies it to the whole domain with no exceptions, and it can block email apps from loading the pictures.
+8. **Deploy:** build the site into `dist`, then run `npx wrangler deploy`.
 
-Each person's language, `en` or `el`, is in `members.language`. Emails should use it. Run `20261217000003_language.sql` before deploying a Worker that sends it.
+Each person's language, `en` or `el`, is in `members.language`. Emails use it. Run every migration before deploying the Worker that needs it.
 
 ## Checked on the real Supabase project, 2026-12-17
 

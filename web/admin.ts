@@ -21,7 +21,7 @@ import {
   type Sky,
 } from './ui.ts'
 
-type Person = Me & { email: string }
+type Person = Me & { email: string; notEmailed: boolean }
 type Rule = { a: string; b: string; type: 'block' | 'force' }
 type Overview = { people: Person[]; rules: Rule[]; draw: { drawnAt: string; needsRedraw: boolean } | null }
 type Tab = 'people' | 'pairs' | 'draw' | 'reveal'
@@ -75,9 +75,11 @@ const pages: Record<Tab, (message?: Html) => void> = {
     if (!data.draw) return chooser(message)
     const people = inDraw()
     const opened = people.filter((p) => p.match === 'opened').length
+    const notEmailed = people.filter((p) => p.notEmailed).length
     page('draw', 'orange', words().drawDone, sprite('bear', 'excited'), message, html`
+      ${notEmailed > 0 && html`${problemBox(words().notEmailed(notEmailed))}<button class="btn" data-do="sendEmails">${words().sendAgain}</button>`}
       <section><h2>${words().opened(opened, people.length)}</h2><div class="meter" aria-hidden="true">${people.map((_, i) => html`<i class="${i < opened && 'on'}"></i>`)}</div></section>
-      <ul class="rows">${people.map((p) => html`<li>${face(p.animal)}<p class="who">${p.name}<small>${p.match === 'opened' ? words().hasOpened : words().notOpened}</small></p>
+      <ul class="rows">${people.map((p) => html`<li>${face(p.animal)}<p class="who">${p.name}<small>${p.match === 'opened' ? words().hasOpened : words().notOpened}${p.notEmailed && ` · ${words().noEmail}`}</small></p>
         ${p.match === 'opened' && html`<span class="arrow">${icon('check')}</span>`}</li>`)}</ul>
       <button class="btn plain" data-do="chooseAgain">${words().drawAgain}</button>`)
   },
@@ -235,6 +237,12 @@ Object.assign(actions, {
   chooseAgain() {
     out = new Set(approved().filter((p) => !p.match).map((p) => p.id))
     chooser()
+  },
+
+  async sendEmails() {
+    await api('POST /api/admin/emails')
+    await load()
+    pages.draw(inDraw().some((p) => p.notEmailed) ? undefined : note(words().emailsSent))
   },
 
   askDraw: () =>

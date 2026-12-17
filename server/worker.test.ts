@@ -1,15 +1,14 @@
 import assert from 'node:assert/strict'
 import { beforeEach, test } from 'node:test'
-import { askHook, asRole, db, expireAccessTokens, googleLogin, PASSWORD, Phone, reset, supabase, visitors } from './stand-ins.ts'
+import { askHook, asRole, db, expireAccessTokens, googleLogin, PASSWORD, Phone, reset, resend, supabase, visitors } from './stand-ins.ts'
 
 beforeEach(reset)
 
 const NAMES = ['Ada', 'Bob', 'Cat', 'Dan', 'Eve', 'Fay', 'Gus', 'Hal']
 
 /** Ada is the admin. Everyone has joined and been approved. */
-async function group(size: number) {
-  const phones: Phone[] = []
-  for (let i = 0; i < size; i++) phones.push(new Phone(NAMES[i] ?? `Friend${i}`))
+async function group(size: number, phones: Phone[] = []) {
+  for (let i = phones.length; i < size; i++) phones.push(new Phone(NAMES[i] ?? `Friend${i}`))
   for (const phone of phones) assert.equal((await phone.login(PASSWORD)).status, 204)
   const admin = phones[0]!
   for (const { id } of await people(admin)) await admin.send('POST /api/admin/approve', { id })
@@ -17,7 +16,7 @@ async function group(size: number) {
   return { admin, phones, ids, startDraw: (more = {}) => admin.send('POST /api/admin/draw', { people: Object.values(ids), ...more }) }
 }
 
-type Person = { id: string; name: string; status: string; match: string | null }
+type Person = { id: string; name: string; status: string; match: string | null; notEmailed: boolean }
 const people = async (admin: Phone): Promise<Person[]> => (await admin.send('GET /api/admin')).body.people
 const overview = async (admin: Phone) => (await admin.send('GET /api/admin')).body
 const reveal = async (admin: Phone): Promise<{ giver: string; receiver: string }[]> =>
@@ -273,7 +272,7 @@ test('a member asking the database directly gets their own row and match, and no
   const [opened] = await asBob('select open_match() as match')
   assert.deepEqual(opened!.match, { name: Object.keys(ids).find((name) => ids[name] === mine.receiver), animal: null })
 
-  for (const table of ['pair_rules', 'draws', 'emails', 'settings', 'join_passes', 'password_tries']) {
+  for (const table of ['pair_rules', 'draws', 'emails', 'settings', 'join_passes', 'password_tries', 'unsent_emails']) {
     await assert.rejects(asBob(`select * from ${table}`), /permission denied/, table)
   }
   for (const change of [
@@ -293,13 +292,18 @@ test('a member asking the database directly gets their own row and match, and no
 
 test('someone who is not logged in gets nothing from the database', async () => {
   await group(3)
-  const { rows } = await db.query<{ name: string }>(`select relname as name from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r'`)
-  assert.equal(rows.length, 8)
+  const { rows } = await db.query<{ name: string }>(`select relname as name from pg_class where relnamespace = 'public'::regnamespace and relkind in ('r', 'v')`)
+  assert.equal(rows.length, 9)
   for (const { name } of rows) await assert.rejects(asRole('anon', null, `select * from ${name}`), /permission denied/, name)
-  const functions = await db.query<{ name: string }>(
-    `select proname as name from pg_proc where pronamespace = 'public'::regnamespace and has_function_privilege('anon', oid, 'execute')`,
-  )
-  assert.deepEqual(functions.rows, [])
+  const views = await db.query(`select from pg_class where relkind = 'v' and relnamespace = 'public'::regnamespace and reloptions @> '{security_invoker=on}'`)
+  assert.equal(views.rows.length, 1)
+  const callableBy = async (role: string) =>
+    (await db.query<{ name: string }>(
+      `select proname as name from pg_proc where pronamespace = 'public'::regnamespace and has_function_privilege($1, oid, 'execute') order by 1`,
+      [role],
+    )).rows.map((row) => row.name)
+  assert.deepEqual(await callableBy('anon'), [])
+  assert.deepEqual(await callableBy('authenticated'), ['current_draw', 'me', 'open_match', 'update_me'])
 })
 
 const ADMIN_ROUTES = [
@@ -310,6 +314,7 @@ const ADMIN_ROUTES = [
   'POST /api/admin/rules',
   'DELETE /api/admin/rules',
   'POST /api/admin/draw',
+  'POST /api/admin/emails',
   'GET /api/admin/reveal',
   'GET /api/admin/no-such-route',
 ]
@@ -505,18 +510,139 @@ test('the only admin cannot leave', async () => {
 
 // Emails
 
-test('each match queues one email, and a changed match queues one more', async () => {
-  const { admin, phones, ids, startDraw } = await group(4)
-  const queued = async () =>
-    (await db.query<{ type: string; n: number }>(
-      `select type, count(*)::int n from emails join draws on draws.id = draw_id where is_current and status = 'queued' group by type order by type`,
-    )).rows
+const sentTo = () => resend.sent.map(({ to, subject }) => `${to}: ${subject}`).sort()
+const notEmailed = async (admin: Phone) => (await people(admin)).filter((p) => p.notEmailed).map((p) => p.name)
+const expireClaims = () => db.exec(`update emails set claimed_at = now() - interval '2 minutes' where claimed_at is not null`)
+
+test('a draw emails everyone in it once, and nobody else', async () => {
+  const { admin, ids, startDraw } = await group(4)
+  await passes(startDraw({ people: [ids.Ada, ids.Bob, ids.Cat] }))
+  const ready = ['ada', 'bob', 'cat'].map((name) => `${name}@example.com: Your match is ready`)
+  assert.deepEqual(sentTo(), ready)
+  await Promise.all([1, 2, 3].map(() => admin.send('POST /api/admin/emails')))
+  assert.deepEqual(sentTo(), ready)
+  assert.deepEqual(await notEmailed(admin), [])
+})
+
+test('only people whose match changed get another email', async () => {
+  const { phones, startDraw, admin, ids } = await group(4)
   await passes(startDraw())
-  assert.deepEqual(await queued(), [{ type: 'match-ready', n: 4 }])
-  await assert.rejects(db.exec('insert into emails select * from emails'), /duplicate key/)
+  const giver = (await reveal(admin)).find((m) => m.receiver === ids.Bob)!.giver
+  resend.sent = []
   await passes(phones[1]!.send('DELETE /api/me'))
-  assert.deepEqual(await queued(), [{ type: 'match-changed', n: 1 }, { type: 'match-ready', n: 3 }])
+  const email = phones.find((p) => ids[p.name] === giver)!.email
+  assert.deepEqual(sentTo(), [`${email}: Your match has changed`])
+  resend.sent = []
   await passes(startDraw({ people: [ids.Ada, ids.Cat, ids.Dan], redraw: true }))
-  assert.deepEqual(await queued(), [{ type: 'match-changed', n: 3 }])
+  assert.deepEqual(sentTo(), ['ada', 'cat', 'dan'].map((name) => `${name}@example.com: Your match has changed`))
+})
+
+test('emails are in the person\'s language, link to the site, and never say who the match is', async () => {
+  const bob = new Phone('Bob')
+  bob.language = 'el'
+  const { startDraw } = await group(4, [new Phone('Ada'), bob])
+  await passes(startDraw())
+  const [greek, ...english] = ['bob', 'ada', 'cat', 'dan'].map((name) => resend.sent.find((e) => e.to[0] === `${name}@example.com`)!)
+  assert.equal(greek!.subject, 'Το χαρτάκι σου είναι έτοιμο')
+  assert.match(greek!.html, /<html lang="el">/)
+  assert.doesNotMatch(greek!.html + greek!.text, /Ada|Bob|Cat|Dan/)
+  for (const email of english) {
+    const own = email.to[0]!.split('@')[0]!.replace(/^./, (c) => c.toUpperCase())
+    const names = (email.html + email.text).match(/\b(Ada|Bob|Cat|Dan)\b/g)
+    assert.deepEqual(new Set(names), new Set([own]))
+    assert.equal(email.from, 'Secret Santa <hello@santa.example>')
+    assert.match(email.html, /<a href="https:\/\/santa\.example\/"/)
+  }
+})
+
+test('a name with HTML in it is shown as text in the email', async () => {
+  const { phones, startDraw } = await group(3)
+  await phones[1]!.send('PATCH /api/me', { name: '<img src=x>&"' })
+  await passes(startDraw())
+  const { html } = resend.sent.find((e) => e.to[0] === phones[1]!.email)!
+  assert.ok(html.includes('Hi &#60;img src=x&#62;&#38;&#34;, the names'))
+})
+
+test('when sending fails the draw still counts, the admin sees it and can send again', async () => {
+  const { admin, startDraw } = await group(3)
+  resend.isDown = true
+  await passes(startDraw())
   assert.equal((await reveal(admin)).length, 3)
+  assert.deepEqual(await notEmailed(admin), ['Ada', 'Bob', 'Cat'])
+  resend.isDown = false
+  await passes(admin.send('POST /api/admin/emails'))
+  assert.equal(resend.sent.length, 3)
+  assert.deepEqual(await notEmailed(admin), [])
+})
+
+test('when the answer from Resend is lost, sending again does not email anyone twice', async () => {
+  const { admin, startDraw } = await group(3)
+  resend.losesAnswers = true
+  await passes(startDraw())
+  assert.equal((await notEmailed(admin)).length, 3)
+  resend.losesAnswers = false
+  await passes(admin.send('POST /api/admin/emails'))
+  assert.equal(resend.sent.length, 3)
+  assert.deepEqual(await notEmailed(admin), [])
+})
+
+test('two requests never claim the same email, and a claim that was never finished counts again', async () => {
+  const { admin, startDraw } = await group(3)
+  resend.isDown = true
+  await passes(startDraw())
+  const claim = async () => (await db.query<{ n: number }>('select jsonb_array_length(claim_emails()) n')).rows[0]!.n
+  assert.deepEqual([await claim(), await claim()], [3, 0])
+  assert.deepEqual(await notEmailed(admin), [])
+  await expireClaims()
+  assert.equal((await notEmailed(admin)).length, 3)
+  assert.equal(await claim(), 3)
+})
+
+test('an email that failed is not sent once a newer one replaces it', async () => {
+  const { admin, phones, startDraw } = await group(4)
+  resend.isDown = true
+  await passes(startDraw())
+  await passes(phones[1]!.send('DELETE /api/me'))
+  resend.isDown = false
+  await passes(admin.send('POST /api/admin/emails'))
+  assert.equal(new Set(resend.sent.map((e) => e.to[0])).size, 3)
+  assert.deepEqual(resend.sent.map((e) => e.subject).sort(), ['Your match is ready', 'Your match is ready', 'Your match is ready'])
+})
+
+test('the admin gets one email when the draw needs a redo', async () => {
+  const { admin, phones, ids, startDraw } = await group(5)
+  await passes(startDraw())
+  const all = await reveal(admin)
+  const bob = all.find((m) => m.giver === ids.Bob)!
+  await admin.send('POST /api/admin/rules', { a: all.find((m) => m.receiver === ids.Bob)!.giver, b: bob.receiver, type: 'block' })
+  resend.sent = []
+  await passes(phones[1]!.send('DELETE /api/me'))
+  assert.equal((await overview(admin)).draw.needsRedraw, true)
+  assert.deepEqual(sentTo(), ['ada@example.com: Time to draw again'])
+  await passes(admin.send('POST /api/admin/emails'))
+  assert.equal(resend.sent.length, 1)
+})
+
+test('someone left without a match is not told that it is ready', async () => {
+  const { admin, phones, ids, startDraw } = await group(5)
+  resend.isDown = true
+  await passes(startDraw())
+  const all = await reveal(admin)
+  const giver = all.find((m) => m.receiver === ids.Bob)!.giver
+  await db.query('delete from matches where giver = $1', [giver])
+  resend.isDown = false
+  await passes(admin.send('POST /api/admin/emails'))
+  assert.equal(resend.sent.length, 4)
+  assert.ok(!resend.sent.some((e) => e.to[0] === phones.find((p) => ids[p.name] === giver)!.email))
+})
+
+test('someone who never got an email is told their match is ready, not that it changed', async () => {
+  const { startDraw } = await group(3)
+  resend.isDown = true
+  await passes(startDraw())
+  resend.isDown = false
+  await passes(startDraw({ redraw: true }))
+  assert.deepEqual(sentTo(), ['ada', 'bob', 'cat'].map((name) => `${name}@example.com: Your match is ready`))
+  await passes(startDraw({ redraw: true }))
+  assert.equal(resend.sent.filter((e) => e.subject === 'Your match has changed').length, 3)
 })

@@ -10,3 +10,6 @@
 
 /language.js
   Cache-Control: public, max-age=86400
+
+/email/*
+  Access-Control-Allow-Origin: *

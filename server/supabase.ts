@@ -5,6 +5,7 @@ export type Env = {
   GOOGLE_CLIENT_ID: string
   TURNSTILE_SECRET_KEY: string
   ADMIN_EMAIL: string
+  RESEND_KEY: string
   VISITOR_LIMIT: { limit(visitor: { key: string }): Promise<{ success: boolean }> }
 }
 

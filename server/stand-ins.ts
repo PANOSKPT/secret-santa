@@ -15,6 +15,7 @@ const env = {
   GOOGLE_CLIENT_ID: 'our-site.apps.googleusercontent.com',
   TURNSTILE_SECRET_KEY: 'turnstile_test',
   ADMIN_EMAIL: 'Ada@example.com',
+  RESEND_KEY: 're_test',
   VISITOR_LIMIT: { limit: async ({ key }: { key: string }) => ({ success: key !== visitors.tooFast }) },
 }
 
@@ -55,10 +56,15 @@ const logins = new Map<string, { userId: string; session: string; expired?: bool
 export const supabase = { isDown: false }
 export const visitors = { tooFast: '' }
 
+type Sent = { from: string; to: string[]; subject: string; text: string; html: string }
+/** Like Resend, it gives the old answer when a key comes back. */
+export const resend = { isDown: false, losesAnswers: false, sent: [] as Sent[], keys: new Set<string>() }
+
 export async function reset() {
   logins.clear()
   supabase.isDown = false
   visitors.tooFast = ''
+  Object.assign(resend, { isDown: false, losesAnswers: false, sent: [], keys: new Set() })
   await db.exec(`
     truncate auth.users, public.draws, public.password_tries, public.join_passes cascade;
     update public.settings set password_hash = extensions.crypt('${PASSWORD}', extensions.gen_salt('bf', 4));
@@ -79,6 +85,15 @@ globalThis.fetch = async (input, init) => {
   if (call === 'POST https://challenges.cloudflare.com/turnstile/v0/siteverify') {
     const { secret, response } = (await request.json()) as any
     return json(200, { success: secret === env.TURNSTILE_SECRET_KEY && response === 'human' })
+  }
+  if (call === 'POST https://api.resend.com/emails/batch') {
+    if (request.headers.get('authorization') !== `Bearer ${env.RESEND_KEY}`) return json(401, {})
+    if (resend.isDown) return json(500, {})
+    const key = request.headers.get('idempotency-key')!
+    if (!resend.keys.has(key)) resend.sent.push(...((await request.json()) as Sent[]))
+    resend.keys.add(key)
+    if (resend.losesAnswers) throw new TypeError('connection lost')
+    return json(200, { data: [] })
   }
   if (supabase.isDown) return json(503, {})
   if (call.startsWith('POST /rest/v1/rpc/')) return postgrest(request, url.pathname.split('/').at(-1)!)
@@ -193,6 +208,7 @@ export class Phone {
         body: body && JSON.stringify(body),
       }),
       env,
+      { waitUntil() {} },
     )
     const setCookies = response.headers.getSetCookie()
     for (const cookie of setCookies) {

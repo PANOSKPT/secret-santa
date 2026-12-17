@@ -1,7 +1,7 @@
 # Project bible
 
 Read this first. It records what the project is, what was decided, where things stand and how to work here.
-The full build plan is in [PLAN.md](PLAN.md).
+The full build plan is in [PLAN.md](PLAN.md). How it all works, and the limits of each service, is in [docs/OVERVIEW.md](docs/OVERVIEW.md).
 
 **Keep it current.** Whoever finishes a piece of work updates "Status" and, if a choice changed, "Decisions" in the same commit.
 Never put passwords, keys, or anyone's email address in this file.
@@ -21,12 +21,12 @@ Last updated 2026-12-17.
 - [ ] Stage 0: accounts and domain (Supabase and Cloudflare connected, address chosen, Google client made but not published, Resend address added)
 - [x] Stage 1: design (the snow stage, in `design/`)
 - [x] Stage 2: database and draw (reviewed, and checked against the real Supabase project)
-- [ ] Stage 3: joining and login (screens built in `web/` and tested in a browser; still needs real Google and real phones)
+- [ ] Stage 3: joining and login (screens built in `web/`, reviewed, and tested in a browser; still needs real Google and real phones)
 - [ ] Stage 4: admin tab and reveal (screens built and tested the same way; still needs the test group of 6)
-- [ ] Stage 5: emails
+- [ ] Stage 5: emails (built, reviewed and tested with a stand-in for Resend; still needs real inboxes)
 - [ ] Stage 6: launch
 
-**Next step:** review the screens (now in English and Greek, with a PC layout), build the emails, apply `20261217000003_language.sql` to the real database, then ask the owner to put the site online for testing. The public Google client ID and Turnstile site key are in `web/config.ts`.
+**Next step:** apply migrations `20261217000003` and `20261217000004` to the real database, then ask the owner to put the site online for testing. The public Google client ID and Turnstile site key are in `web/config.ts`.
 The waiting page already says "You'll get an email", so do not launch before stage 5.
 The Supabase project is `Secret-Santa`, in Ireland. The database is loaded, new accounts are blocked without a join pass, and email login is off. It holds no people and no group password yet.
 Resend sends from `santa.mphkamelathos.gr`. Its four records are in Cloudflare with the comment "Secret Santa email (Resend)".
@@ -40,7 +40,7 @@ Chosen by the owner:
 |---|---|
 | Login | Google only |
 | Getting in | Shared group password, which the admin can edit, then admin approval. The server checks the password, and no account can be created without it |
-| Protection | The whole site sits behind Cloudflare, with bot checks and rate limits. The browser never talks to Supabase directly |
+| Protection | The whole site sits behind Cloudflare, with a human check on every password try and rate limits. Bot Fight Mode stays off, because it covers the whole domain and can block the pictures in emails. The browser never talks to Supabase directly |
 | Emails | Branded to match the site, with the pixel animals |
 | Pairs | Admin can block two people from drawing each other, or force two people to draw each other |
 | Deleting an account after the draw | The gap is fixed automatically and the affected people are emailed |

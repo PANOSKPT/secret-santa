@@ -13,6 +13,7 @@ const env = {
   GOOGLE_CLIENT_ID: 'our-site.apps.googleusercontent.com',
   TURNSTILE_SECRET_KEY: 'turnstile_test',
   ADMIN_EMAIL: 'Ada@example.com',
+  RESEND_KEY: 're_test',
   VISITOR_LIMIT: { limit: async () => ({ success: true }) },
 }
 
@@ -28,7 +29,7 @@ globalThis.fetch = async (input, init) => {
 }
 
 const dist = new URL('../dist/', import.meta.url)
-const types: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2' }
+const types: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.gif': 'image/gif' }
 const headerRules = readFileSync(new URL('_headers', dist), 'utf8')
   .trim()
   .split('\n\n')
@@ -44,7 +45,7 @@ const server = createServer(async (request, response) => {
     const headers = new Headers(request.headers as Record<string, string>)
     headers.set('cf-connecting-ip', '203.0.113.7')
     const body = chunks.length ? Buffer.concat(chunks) : undefined
-    const reply = await worker.fetch(new Request(url, { method: request.method, headers, body }), env)
+    const reply = await worker.fetch(new Request(url, { method: request.method, headers, body }), env, { waitUntil() {} })
     response.writeHead(reply.status, { 'content-type': 'application/json', 'set-cookie': reply.headers.getSetCookie() })
     return response.end(await reply.text())
   }

@@ -71,6 +71,10 @@ const en = {
   opened: (count: number, total: number) => `${count} of ${total} opened`,
   hasOpened: 'Opened',
   notOpened: 'Not opened yet',
+  noEmail: 'email not sent',
+  notEmailed: (count: number) => (count === 1 ? '1 email wasn’t sent.' : `${count} emails weren’t sent.`),
+  sendAgain: 'Send again',
+  emailsSent: 'Emails sent.',
   changed: 'Something changed in the meantime. Check this page first.',
 
   pick3: 'Pick at least 3 people.',
@@ -166,6 +170,10 @@ const el: typeof en = {
   opened: (count, total) => (count === 0 ? 'Δεν το άνοιξε κανείς ακόμα' : `Το ${count === 1 ? 'άνοιξε' : 'άνοιξαν'} ${count} από ${total}`),
   hasOpened: 'Το άνοιξε',
   notOpened: 'Δεν το άνοιξε ακόμα',
+  noEmail: 'δεν στάλθηκε email',
+  notEmailed: (count) => (count === 1 ? 'Δεν στάλθηκε 1 email.' : `Δεν στάλθηκαν ${count} email.`),
+  sendAgain: 'Στείλε ξανά',
+  emailsSent: 'Τα email στάλθηκαν.',
   changed: 'Κάτι άλλαξε στο μεταξύ. Ρίξε πρώτα μια ματιά στη σελίδα.',
 
   pick3: 'Διάλεξε τουλάχιστον 3 άτομα.',
