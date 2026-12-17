@@ -1,6 +1,6 @@
 # Server setup
 
-`worker.ts` serves the site and the API. `supabase.ts` holds the login cookies and the calls to Supabase. `emails.ts` writes and sends the emails. `stand-ins.ts` is only for tests.
+`worker.ts` serves the site and the API. `supabase.ts` holds the login cookies and the calls to Supabase. `emails.ts` writes and sends the emails. `daily.ts` runs once a day, see `triggers` in `wrangler.jsonc`. `stand-ins.ts` is only for tests.
 
 Do this once for the test project and once for the real one. Setting names are in `.dev.vars.example`. Set each with `npx wrangler secret put NAME`.
 
@@ -14,7 +14,7 @@ Do this once for the test project and once for the real one. Setting names are i
 4. **Cloudflare Turnstile:** add a widget for the site's address. The page uses the site key, and `TURNSTILE_SECRET_KEY` is the secret.
 5. **Admin:** `ADMIN_EMAIL` is the Google email that becomes admin when it logs in. It still needs the group password the first time.
 6. **Resend:** verify the site's address as a domain. `RESEND_KEY` is a key that can only send, from that domain. Emails come from `hello@` the site's address.
-7. **Cloudflare protection:** `wrangler.jsonc` limits each visitor. Leave Bot Fight Mode off. The free plan applies it to the whole domain with no exceptions, and it can block email apps from loading the pictures.
+7. **Cloudflare protection:** `wrangler.jsonc` limits each visitor and holds the site's address, which is also in `web/index.html` for the link preview. Leave Bot Fight Mode off. The free plan applies it to the whole domain with no exceptions, and it can block email apps from loading the pictures.
 8. **Deploy:** build the site into `dist`, then run `npx wrangler deploy`.
 
 Each person's language, `en` or `el`, is in `members.language`. Emails use it. Run every migration before deploying the Worker that needs it.

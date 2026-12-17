@@ -1,0 +1,17 @@
+<!doctype html>
+<!-- The picture chat apps show for a link to the site. web/public/preview.png is this page at 600x315, at double size. -->
+<meta charset="utf-8">
+<link rel="stylesheet" href="sprites/sprites.css">
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="a/style.css">
+<style>
+  body { display: block; padding: 0; margin: 0; min-height: 0; width: 600px; height: 315px; overflow: hidden; position: relative; background: #7cc8ff; }
+  h1 { position: absolute; inset: 26px 0 auto; text-align: center; font: 800 64px/1 var(--display); letter-spacing: -2px; }
+  .ground { position: absolute; inset: 238px 0 0; background: #fff; }
+  .ground::before { content: ""; position: absolute; inset: -12px 0 auto; height: 15px; background: url(sprites/ground.png) 0 0 / auto 15px repeat-x; image-rendering: pixelated; }
+  .flakes { position: absolute; inset: 0; background: url(sprites/flakes.png) 0 0 / 260px repeat; image-rendering: pixelated; }
+  .crowd { position: absolute; left: 0; right: 0; bottom: 22px; display: flex; justify-content: center; }
+  .crowd .sprite { --s: 3; animation: none; margin: 0 -14px; }
+</style>
+<div class="flakes"></div><h1>Secret Santa</h1><div class="ground"></div>
+<div class="crowd"><i class="sprite reindeer idle still"></i><i class="sprite cat idle still"></i><i class="sprite penguin idle still"></i><i class="sprite bear idle still"></i></div>

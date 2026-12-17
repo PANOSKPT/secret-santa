@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { beforeEach, test } from 'node:test'
-import { askHook, asRole, db, expireAccessTokens, googleLogin, PASSWORD, Phone, reset, resend, supabase, visitors } from './stand-ins.ts'
+import { dailyCheck } from './daily.ts'
+import { askHook, asRole, db, env, expireAccessTokens, googleLogin, PASSWORD, Phone, reset, resend, supabase, visitors } from './stand-ins.ts'
 
 beforeEach(reset)
 
@@ -645,4 +646,40 @@ test('someone who never got an email is told their match is ready, not that it c
   assert.deepEqual(sentTo(), ['ada', 'bob', 'cat'].map((name) => `${name}@example.com: Your match is ready`))
   await passes(startDraw({ redraw: true }))
   assert.equal(resend.sent.filter((e) => e.subject === 'Your match has changed').length, 3)
+})
+
+// The daily check
+
+test('the daily check emails the admin once a day while logins are broken, and stays quiet otherwise', async () => {
+  await dailyCheck(env, 0)
+  assert.equal(resend.sent.length, 0)
+  for (const broken of [{ isDown: true }, { hasGoogle: false }, { hangs: true }]) {
+    Object.assign(supabase, broken)
+    await dailyCheck(env, 0)
+    await dailyCheck(env, 0)
+    assert.deepEqual(sentTo(), ['Ada@example.com: Nobody can log in'])
+    assert.match(resend.sent[0]!.html, /href="https:\/\/supabase\.com\/dashboard\/project\/project"/)
+    Object.assign(supabase, { isDown: false, hasGoogle: true, hangs: false })
+    Object.assign(resend, { sent: [], keys: new Set() })
+  }
+})
+
+test('the daily check does not alarm for a short hiccup', async () => {
+  supabase.isDown = true
+  const check = dailyCheck(env, 50)
+  setTimeout(() => (supabase.isDown = false), 20)
+  await check
+  assert.deepEqual(resend.sent, [])
+})
+
+test('the daily check sends emails that failed before', async () => {
+  const { admin, startDraw } = await group(3)
+  resend.isDown = true
+  await passes(startDraw())
+  resend.isDown = false
+  await dailyCheck(env, 0)
+  assert.equal(resend.sent.length, 3)
+  assert.deepEqual(await notEmailed(admin), [])
+  await dailyCheck(env, 0)
+  assert.equal(resend.sent.length, 3)
 })

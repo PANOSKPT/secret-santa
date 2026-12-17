@@ -39,23 +39,39 @@ export async function sendEmails(visit: Visit, env: Env, site: URL) {
   try {
     const emails = await visit.asServer<Email[]>('claim_emails')
     if (!emails.length) return
-    const response = await fetch('https://api.resend.com/emails/batch', {
-      method: 'POST',
-      headers: {
-        authorization: `Bearer ${env.RESEND_KEY}`,
-        'content-type': 'application/json',
-        // If an answer got lost, Resend recognizes the same emails and does not send them again.
-        'idempotency-key': await sha256(JSON.stringify(emails)),
-      },
-      body: JSON.stringify(emails.map((email) => message(email, site))),
-      // Someone deleting their account waits for this, and their browser gives up after 20 seconds.
-      signal: AbortSignal.timeout(10_000),
-    }).catch((error) => console.error(`emails failed: ${error}`))
-    if (response && !response.ok) console.error(`emails failed: ${response.status}`)
-    await visit.asServer('finish_emails', { p_emails: emails, p_status: response?.ok ? 'sent' : 'failed' })
+    const sent = await send(env, await sha256(JSON.stringify(emails)), emails.map((email) => message(email, site)))
+    await visit.asServer('finish_emails', { p_emails: emails, p_status: sent ? 'sent' : 'failed' })
   } catch (error) {
     console.error(`emails failed: ${error}`)
   }
+}
+
+/** If an answer got lost, Resend recognizes the key and does not send the same emails again. */
+async function send(env: Env, key: string, messages: object[]) {
+  const response = await fetch('https://api.resend.com/emails/batch', {
+    method: 'POST',
+    headers: { authorization: `Bearer ${env.RESEND_KEY}`, 'content-type': 'application/json', 'idempotency-key': key },
+    body: JSON.stringify(messages),
+    // Someone deleting their account waits for this, and their browser gives up after 20 seconds.
+    signal: AbortSignal.timeout(10_000),
+  }).catch((error) => console.error(`emails failed: ${error}`))
+  if (response && !response.ok) console.error(`emails failed: ${response.status}`)
+  return response?.ok === true
+}
+
+/** For when the database may be down, so it uses nothing from there. That includes the admin's language. */
+export function sendAlarm(env: Env, site: URL) {
+  const title = 'Nobody can log in'
+  const text = 'The daily check got no good answer. Supabase has probably gone to sleep, so open it and press Restore. If it is awake, check that Google login is still on.'
+  const link = `https://supabase.com/dashboard/project/${new URL(env.SUPABASE_URL).hostname.split('.')[0]}`
+  const foot = 'You get this once a day until it works again.'
+  return send(env, `alarm-${new Date().toISOString().slice(0, 10)}`, [{
+    from: `Secret Santa <hello@${site.hostname}>`,
+    to: [env.ADMIN_EMAIL],
+    subject: title,
+    text: `${text}\n\n${link}\n\n${foot}`,
+    html: page({ language: 'en', title, text, button: 'Open Supabase', foot, link, files: `${site.origin}/email`, picture: 'penguin-sad' }),
+  }])
 }
 
 export function message({ type: queued, email, name, animal, language, told_before }: Email, site: URL) {

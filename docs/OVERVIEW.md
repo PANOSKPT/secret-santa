@@ -2,7 +2,7 @@
 
 How the site is built, what each service does, and where the limits are. Limits were read on the services' own pages on 2026-12-17, and all of them are for the free plans.
 
-**State on 2026-12-17:** online for testing at https://santa.mphkamelathos.gr. The pages, the database rules, the human check and Google's button were checked on the real services. No real person has logged in yet. [What is not proven yet](#not-proven-yet) lists the rest.
+**State on 2026-12-17:** online for testing at https://santa.mphkamelathos.gr. The pages, the database rules, the human check and Google's button were checked on the real services. The owner has logged in for real. [What is not proven yet](#not-proven-yet) lists the rest.
 
 ## The short version
 
@@ -49,7 +49,9 @@ The phone never talks to Supabase or Resend. Everything goes through our server,
 
 **Someone leaves after the draw.** Their data is deleted at once. The person who was buying for them takes over the leaver's match, and gets an email. If the leaver was in a forced pair, two people's matches change instead. Everyone else's stays the same. If no fix respects the rules, the admin gets an email to draw again.
 
-**Emails.** Each email is a row in the database: waiting, sent or failed. Only one request can take a row, and Resend also recognizes repeats for 24 hours, so pressing "Send again" twice does not email anyone twice. One rare exception: Resend's answer gets lost, and then a day passes or someone changes their name before the retry. If sending fails, the draw still counts and the Draw tab shows who was not emailed. **Nothing retries by itself.** Press "Send again" there. Replies to these emails go nowhere.
+**The daily check.** Every day at 08:00 UTC (10:00 in Greece in winter, 11:00 in summer) the server checks that the database and Google login answer. If they don't, it waits a minute and tries again, then emails the admin once a day until they work.
+
+**Emails.** Each email is a row in the database: waiting, sent or failed. Only one request can take a row, and Resend also recognizes repeats for 24 hours, so pressing "Send again" twice does not email anyone twice. One rare exception: Resend's answer gets lost, and then a day passes or someone changes their name before the retry. If sending fails, the draw still counts and the Draw tab shows who was not emailed. Press "Send again" there. If you don't, the daily check tries again by itself. Replies to these emails go nowhere.
 
 ## Who can see what
 
@@ -123,7 +125,7 @@ Current iPhones, Android phones and PCs. An iPhone needs iOS 15.4 or newer. The 
 
 | What | What people see | What to do |
 |---|---|---|
-| Supabase is paused | "Something broke on our side" | Restore it in the Supabase dashboard |
+| Supabase is paused | "Something broke on our side" | The daily check emails you. Press Restore in the Supabase dashboard |
 | Resend is down or over its limit | The draw works, and the admin sees "email not sent" | Press "Send again" later |
 | Google login is down | New logins fail. People already logged in are fine | Wait |
 | Cloudflare is down, or over its daily limit | The site does not answer | Wait. The daily limit resets at 02:00 in Greece |
@@ -140,8 +142,7 @@ Current iPhones, Android phones and PCs. An iPhone needs iOS 15.4 or newer. The 
 
 These need the real site, real phones or real inboxes:
 
-- Google login and Turnstile from start to finish
 - iPhones and Safari. Only Chrome's engine was used for testing
-- Emails landing outside spam, and how they look in Gmail and Apple Mail
+- How the emails look in Apple Mail. In Gmail they land in the Primary tab
 - The 10 ms limit on Cloudflare itself
-- **Not built yet:** the daily check that emails the admin if login stops working
+- The daily check warning about a real pause. It was tested with a stand-in

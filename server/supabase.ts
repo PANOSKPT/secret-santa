@@ -1,4 +1,5 @@
 export type Env = {
+  SITE: string
   SUPABASE_URL: string
   SUPABASE_PUBLISHABLE_KEY: string
   SUPABASE_SECRET_KEY: string
@@ -108,6 +109,7 @@ export class Visit {
       headers: { 'content-type': 'application/json', ...headers },
       // A missing argument would make the function impossible to find, so it is sent as null.
       body: JSON.stringify(args, (_, value) => value ?? null),
+      signal: AbortSignal.timeout(15_000),
     })
   }
 }

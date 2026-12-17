@@ -7,6 +7,7 @@ import worker from '../server/worker.ts'
 
 // Serves dist the way Cloudflare does, with the real Worker in front of the stand-ins for Supabase and Google.
 const env = {
+  SITE: 'https://santa.example',
   SUPABASE_URL: 'https://project.supabase.example',
   SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test',
   SUPABASE_SECRET_KEY: 'sb_secret_test',

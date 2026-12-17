@@ -4,6 +4,8 @@
   "main": "server/worker.ts",
   "compatibility_date": "2026-12-01",
   "routes": [{ "pattern": "santa.mphkamelathos.gr", "custom_domain": true }],
+  "vars": { "SITE": "https://santa.mphkamelathos.gr" },
+  "triggers": { "crons": ["0 8 * * *"] },
   "workers_dev": false,
   "preview_urls": false,
   "assets": {

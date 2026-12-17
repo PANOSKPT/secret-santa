@@ -1,5 +1,6 @@
 import { createRemoteJWKSet, jwtVerify } from 'jose'
 import { draw, repair, type Match, type Rules } from '../src/draw.ts'
+import { dailyCheck } from './daily.ts'
 import { sendEmails, sha256 } from './emails.ts'
 import { Refusal, Visit, type Env, type Login } from './supabase.ts'
 
@@ -124,6 +125,10 @@ const routes: Record<string, Handler> = {
 }
 
 export default {
+  async scheduled(_: unknown, env: Env) {
+    await dailyCheck(env)
+  },
+
   async fetch(request: Request, env: Env, context: { waitUntil(work: Promise<unknown>): void }): Promise<Response> {
     const visit = new Visit(request, env)
     try {

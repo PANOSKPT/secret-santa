@@ -18,16 +18,17 @@ Last updated 2026-12-17.
 - [x] Private GitHub repo
 - [x] Plan written
 - [x] Owner approves the plan
-- [ ] Stage 0: accounts and domain (all connected and the site is online; the Google app is not published yet)
+- [x] Stage 0: accounts and domain (all connected, the site is online, and the Google app is published)
 - [x] Stage 1: design (the snow stage, in `design/`)
 - [x] Stage 2: database and draw (reviewed, and checked against the real Supabase project)
-- [ ] Stage 3: joining and login (screens built in `web/`, reviewed, and tested in a browser; still needs real Google and real phones)
+- [ ] Stage 3: joining and login (screens built in `web/`, reviewed, and tested in a browser; real Google login works; still needs more real phones)
 - [ ] Stage 4: admin tab and reveal (screens built and tested the same way; still needs the test group of 6)
-- [ ] Stage 5: emails (built, reviewed and tested with a stand-in for Resend; still needs real inboxes)
+- [ ] Stage 5: emails (built, reviewed and tested with a stand-in for Resend; real emails land in Gmail's Primary tab; Apple Mail not checked)
 - [ ] Stage 6: launch
 
 **The site went online for testing on 2026-12-17** at https://santa.mphkamelathos.gr. The keys are in Cloudflare as Worker secrets. Emails use a Resend key that can only send, named `secret-santa-live-site`. The group password is set.
-**Next step:** the owner logs in on a phone and presses "Publish app" at Google. Then build the daily health check, rehearse with a few real people, and send the invite link. The public Google client ID and Turnstile site key are in `web/config.ts`.
+The owner logged in and published the Google app. `server/daily.ts` checks every day that the database and Google login answer, and emails the admin if not.
+**Next step:** rehearse with three real people, ask the owner before clearing the practice data, then send the invite link. The public Google client ID and Turnstile site key are in `web/config.ts`.
 To update the site: apply new migrations, `npm run build`, then `npx wrangler deploy`. Secrets stay as they are.
 The Supabase project is `Secret-Santa`, in Ireland. All four migrations are applied, new accounts are blocked without a join pass, and email login is off.
 Resend sends from `santa.mphkamelathos.gr`. Its four records are in Cloudflare with the comment "Secret Santa email (Resend)".

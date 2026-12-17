@@ -8,7 +8,8 @@ import worker from './worker.ts'
 
 const SITE = 'https://santa.example'
 export const PASSWORD = 'jingle bells'
-const env = {
+export const env = {
+  SITE,
   SUPABASE_URL: 'https://project.supabase.example',
   SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test',
   SUPABASE_SECRET_KEY: 'sb_secret_test',
@@ -53,7 +54,7 @@ const strangerKey = (await generateKeyPair('RS256')).privateKey
 const googleJwks = { keys: [{ ...(await exportJWK(google.publicKey)), kid: 'key-1', alg: 'RS256' }] }
 
 const logins = new Map<string, { userId: string; session: string; expired?: boolean }>()
-export const supabase = { isDown: false }
+export const supabase = { isDown: false, hasGoogle: true, hangs: false }
 export const visitors = { tooFast: '' }
 
 type Sent = { from: string; to: string[]; subject: string; text: string; html: string }
@@ -62,7 +63,7 @@ export const resend = { isDown: false, losesAnswers: false, sent: [] as Sent[], 
 
 export async function reset() {
   logins.clear()
-  supabase.isDown = false
+  Object.assign(supabase, { isDown: false, hasGoogle: true, hangs: false })
   visitors.tooFast = ''
   Object.assign(resend, { isDown: false, losesAnswers: false, sent: [], keys: new Set() })
   await db.exec(`
@@ -96,7 +97,10 @@ globalThis.fetch = async (input, init) => {
     return json(200, { data: [] })
   }
   if (supabase.isDown) return json(503, {})
+  // Only a caller with a time limit ever gets out.
+  if (supabase.hangs) return init?.signal ? Promise.reject(new DOMException('too slow', 'TimeoutError')) : new Promise(() => {})
   if (call.startsWith('POST /rest/v1/rpc/')) return postgrest(request, url.pathname.split('/').at(-1)!)
+  if (call === 'GET /auth/v1/settings') return json(200, { external: { google: supabase.hasGoogle } })
   if (call === 'POST /auth/v1/token') return supabaseToken(request, url.searchParams.get('grant_type')!)
   if (call === 'POST /auth/v1/logout') {
     const ending = logins.get(request.headers.get('authorization')!.replace('Bearer ', ''))
