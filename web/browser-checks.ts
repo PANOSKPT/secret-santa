@@ -139,6 +139,7 @@ test('wrong passwords lead to a 15-minute wait', async () => {
     await friend.type('[name=password]', `guess ${i}`)
     await friend.press(i ? 'Try again' : 'Let me in')
     await friend.sees('Nope, not that one')
+    assert.equal(await friend.page.$eval('meta[name=theme-color]', (meta) => meta.getAttribute('content')), '#ff8d7d', 'the browser bar is coral too')
     await friend.page.waitForFunction(() => document.querySelector<HTMLInputElement>('[name=password]')?.value === '')
   }
   await friend.type('[name=password]', PASSWORD)

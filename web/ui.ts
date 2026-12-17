@@ -41,6 +41,9 @@ export function show(name: string, draw: () => Html, { keep, after }: Options = 
   dialog.close()
   app.dataset.screen = name
   app.innerHTML = draw().text
+  // The phone's browser bar takes the screen's sky color.
+  const sky = app.querySelector<HTMLElement>('.screen')?.style.getPropertyValue('--sky')
+  if (sky) document.querySelector('meta[name=theme-color]')!.setAttribute('content', sky)
   if (!keep) {
     app.scrollTop = 0
     scrollTo(0, 0)
