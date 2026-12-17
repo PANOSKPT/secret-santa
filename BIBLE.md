@@ -29,7 +29,8 @@ Last updated 2026-12-17.
 **The site went online for testing on 2026-12-17** at https://santa.mphkamelathos.gr. The keys are in Cloudflare as Worker secrets. Emails use a Resend key that can only send, named `secret-santa-live-site`. The group password is set.
 The owner logged in and published the Google app. `server/daily.ts` checks every day that the database and Google login answer, and emails the admin if not.
 The practice draw with real people worked, and its data is cleared.
-**Next step:** the owner sends the invite link, approves people and starts the real draw. The public Google client ID and Turnstile site key are in `web/config.ts`.
+Later on 2026-12-17: the Greek login button says "Είσοδος", on phones every title starts at the same height whether or not the screen has the top bar, and the phone's address bar takes each screen's color (`theme-color`, set in `show()` in `web/ui.ts`). All three are online.
+**Next step:** the owner has the invite link, and sends it, approves people and starts the real draw. The public Google client ID and Turnstile site key are in `web/config.ts`.
 To update the site: apply new migrations, `npm run build`, then `npx wrangler deploy`. Secrets stay as they are.
 The Supabase project is `Secret-Santa`, in Ireland. All four migrations are applied, new accounts are blocked without a join pass, and email login is off.
 Other things run on the owner's domain. Only ever add or change records for `santa` and names under it.
