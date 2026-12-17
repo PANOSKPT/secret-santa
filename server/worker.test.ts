@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { beforeEach, test } from 'node:test'
 import { dailyCheck } from './daily.ts'
-import { askHook, asRole, db, env, expireAccessTokens, googleLogin, PASSWORD, Phone, reset, resend, supabase, visitors } from './stand-ins.ts'
+import { askHook, asRole, db, env, expireAccessTokens, googleLogin, newDatabase, PASSWORD, Phone, reset, resend, supabase, visitors } from './stand-ins.ts'
 
 beforeEach(reset)
 
@@ -368,7 +369,7 @@ test('no reply to a member names anyone but their own match, and admin replies h
 
 test('each person opens only their own match, and the admin sees who has opened', async () => {
   const { admin, phones, ids, startDraw } = await group(5)
-  await admin.send('POST /api/admin/rules', { a: ids.Dan, b: ids.Bob, type: 'force' })
+  await admin.send('POST /api/admin/rules', { a: ids.Bob, b: ids.Dan, type: 'force' })
   await says(phones[1]!.send('POST /api/match'), 404, 'no-match')
   await passes(startDraw())
 
@@ -396,15 +397,61 @@ test('a draw is refused with its reason, and a redraw only happens when asked fo
   await passes(admin.send('POST /api/admin/rules', { a: ids.Bob, b: ids.Ada, type: 'block' }))
   await says(startDraw(), 422, 'too-many-blocks')
   await passes(admin.send('POST /api/admin/rules', { a: ids.Ada, b: ids.Bob, type: 'force' }))
-  assert.equal((await overview(admin)).rules.length, 1)
+  await passes(admin.send('POST /api/admin/rules', { a: ids.Bob, b: ids.Ada, type: 'force' }))
+  assert.equal((await overview(admin)).rules.length, 2)
   await says(startDraw(), 422, 'too-few-people')
   await passes(admin.send('DELETE /api/admin/rules', { a: ids.Bob, b: ids.Ada }))
-  await says(admin.send('POST /api/admin/rules', { a: ids.Bob, b: ids.Bob, type: 'block' }), 400, 'bad-request')
+  for (const type of ['block', 'force']) {
+    await says(admin.send('POST /api/admin/rules', { a: ids.Bob, b: ids.Bob, type }), 400, 'bad-request')
+  }
   assert.equal((await overview(admin)).draw, null)
 
   await passes(startDraw())
   await says(startDraw(), 409, 'already-drawn')
   await passes(startDraw({ redraw: true }))
+})
+
+test('a rule that someone buys for someone keeps its direction', async () => {
+  const { admin, ids, startDraw } = await group(4)
+  const [low, high] = [ids.Bob!, ids.Cat!].sort()
+  const rules = async () => (await overview(admin)).rules
+  await passes(admin.send('POST /api/admin/rules', { a: high, b: low, type: 'force' }))
+  assert.deepEqual(await rules(), [{ a: high, b: low, type: 'force' }])
+  await passes(startDraw())
+  const all = await reveal(admin)
+  assert.equal(all.find((m) => m.giver === high)!.receiver, low)
+  assert.notEqual(all.find((m) => m.giver === low)!.receiver, high)
+
+  await passes(admin.send('DELETE /api/admin/rules', { a: low, b: high }))
+  assert.equal((await rules()).length, 1)
+  await passes(admin.send('DELETE /api/admin/rules', { a: high, b: low }))
+  assert.deepEqual(await rules(), [])
+})
+
+test('a new rule between two people replaces the other kind, and a block works both ways', async () => {
+  const { admin, ids } = await group(3)
+  const [low, high] = [ids.Bob!, ids.Cat!].sort()
+  const rules = async () => (await overview(admin)).rules
+  await passes(admin.send('POST /api/admin/rules', { a: high, b: low, type: 'force' }))
+  await passes(admin.send('POST /api/admin/rules', { a: low, b: high, type: 'force' }))
+  await passes(admin.send('POST /api/admin/rules', { a: high, b: low, type: 'block' }))
+  assert.deepEqual(await rules(), [{ a: low, b: high, type: 'block' }])
+  await passes(admin.send('POST /api/admin/rules', { a: high, b: low, type: 'force' }))
+  assert.deepEqual(await rules(), [{ a: high, b: low, type: 'force' }])
+  await passes(admin.send('POST /api/admin/rules', { a: high, b: low, type: 'block' }))
+  await passes(admin.send('DELETE /api/admin/rules', { a: high, b: low }))
+  assert.deepEqual(await rules(), [])
+})
+
+test('the update to one-way rules turns each old pair into one rule each way', async () => {
+  const before = await newDatabase('20261218000005')
+  const [a, b, c] = (await before.query<{ id: string }>(
+    `insert into auth.users (email) values ('a@x'), ('b@x'), ('c@x') returning id`)).rows.map((row) => row.id).sort()
+  await before.query(`insert into public.members (id, email, name) select id, email, email from auth.users`)
+  await before.query(`insert into public.pair_rules values ($1, $2, 'force'), ($1, $3, 'block')`, [a, b, c])
+  await before.exec(readFileSync(new URL('../supabase/migrations/20261218000005_one_way_rules.sql', import.meta.url), 'utf8'))
+  const { rows } = await before.query('select a, b, type from public.pair_rules order by type, a')
+  assert.deepEqual(rows, [{ a, b: c, type: 'block' }, { a, b, type: 'force' }, { a: b, b: a, type: 'force' }])
 })
 
 test('draws started at the same moment leave exactly one', async () => {
@@ -461,6 +508,7 @@ test('a login copied before the account was deleted stops working at once', asyn
 test('when one of a forced pair is removed, the partner joins the loop', async () => {
   const { admin, ids, startDraw } = await group(6)
   await admin.send('POST /api/admin/rules', { a: ids.Bob, b: ids.Cat, type: 'force' })
+  await admin.send('POST /api/admin/rules', { a: ids.Cat, b: ids.Bob, type: 'force' })
   await passes(startDraw())
   await passes(admin.send('POST /api/admin/remove', { id: ids.Bob }))
   const left = Object.values(ids).filter((id) => id !== ids.Bob).sort()

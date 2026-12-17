@@ -24,7 +24,7 @@ import {
 type Person = Me & { email: string; notEmailed: boolean }
 type Rule = { a: string; b: string; type: 'block' | 'force' }
 type Overview = { people: Person[]; rules: Rule[]; draw: { drawnAt: string; needsRedraw: boolean } | null }
-type Tab = 'people' | 'pairs' | 'draw' | 'reveal'
+type Tab = 'people' | 'draw' | 'more'
 
 let data: Overview
 /** Who sits out of the draw being prepared. */
@@ -58,19 +58,6 @@ const pages: Record<Tab, (message?: Html) => void> = {
         <button class="small" data-do="askPassword">${words().change}</button></li></ul></section>`)
   },
 
-  pairs(message) {
-    const pick = (name: string, label: string) => html`<label class="field"><span>${label}</span><select name="${name}" required data-invalid="${words().pickPerson}"><option value="">${words().pick}</option>
-      ${approved().map((p) => html`<option value="${p.id}">${p.name}</option>`)}</select></label>`
-    page('pairs', 'lime', words().pairs, sprite('reindeer', 'idle'), message, html`<div class="columns">
-      <form data-do="addRule"><div class="two">${pick('a', words().person)}${pick('b', words().and)}</div>
-      <div class="seg" role="radiogroup" aria-label="${words().rule}"><label><input type="radio" name="type" value="block" checked><span>${words().keepApart}</span></label>
-      <label><input type="radio" name="type" value="force"><span>${words().mustMatch}</span></label></div><button class="btn">${words().addRule}</button></form>
-      <section><h2>${words().rules}</h2>${data.rules.length === 0 ? html`<p>${words().noRules}</p>` : html`<ul class="rows">${data.rules.map(({ a, b, type }) => html`<li class="pair">
-        ${face(person(a).animal)}<span class="arrow">${icon(type === 'force' ? 'heart' : 'cross')}</span>${face(person(b).animal)}
-        <span class="half"><p class="who">${words().both(nameOf(a), nameOf(b))}<small>${type === 'force' ? words().getEachOther : words().keptApart}</small></p>
-        <button class="small square" data-do="removeRule" data-a="${a}" data-b="${b}" aria-label="${words().removeRule(nameOf(a), nameOf(b))}">${icon('cross', 14)}</button></span></li>`)}</ul>`}</section></div>`)
-  },
-
   draw(message) {
     if (!data.draw) return chooser(message)
     const people = inDraw()
@@ -84,10 +71,20 @@ const pages: Record<Tab, (message?: Html) => void> = {
       <button class="btn plain" data-do="chooseAgain">${words().drawAgain}</button>`)
   },
 
-  reveal(message) {
-    page('reveal', 'coral', words().emergency, sprite('penguin', 'idle'), message, html`
-      <p>${words().emergencyText}</p>
-      ${data.draw ? html`<button class="btn" data-do="askReveal">${words().showAll}</button>` : html`<p class="note">${words().noDraw}</p>`}`)
+  more(message) {
+    const pick = (name: string, apart: string, buys: string) => html`<label class="field"><span class="apart">${apart}</span><span class="buys">${buys}</span>
+      <select name="${name}" required data-invalid="${words().pickPerson}"><option value="">${words().pick}</option>
+      ${approved().map((p) => html`<option value="${p.id}">${p.name}</option>`)}</select></label>`
+    page('more', 'lime', words().more, sprite('reindeer', 'idle'), message, html`<section><h2>${words().pairs}</h2><div class="columns">
+      <form data-do="addRule"><div class="two">${pick('a', words().person, words().from)}${pick('b', words().and, words().for)}</div>
+      <div class="seg" role="radiogroup" aria-label="${words().rule}"><label><input type="radio" name="type" value="block" checked><span>${words().keepApart}</span></label>
+      <label><input type="radio" name="type" value="force"><span>${words().buyFor}</span></label></div><button class="btn">${words().addRule}</button></form>
+      ${data.rules.length === 0 ? html`<p>${words().noRules}</p>` : html`<ul class="rows">${data.rules.map(({ a, b, type }) => html`<li class="pair">
+        ${face(person(a).animal)}<span class="arrow">${icon(type === 'force' ? 'right' : 'cross')}</span>${face(person(b).animal)}
+        <span class="half"><p class="who">${type === 'force' ? words().buysForName(nameOf(a), nameOf(b)) : words().keptApart(nameOf(a), nameOf(b))}</p>
+        <button class="small square" data-do="removeRule" data-a="${a}" data-b="${b}" aria-label="${words().removeRule(nameOf(a), nameOf(b))}">${icon('cross', 14)}</button></span></li>`)}</ul>`}</div></section>
+      <section><h2>${words().emergency}</h2><p>${words().emergencyText}</p>
+      ${data.draw ? html`<button class="btn" data-do="askReveal">${words().showAll}</button>` : html`<p class="note">${words().noDraw}</p>`}</section>`)
   },
 }
 
@@ -105,18 +102,25 @@ function findProblem() {
 
 const explain: Record<DrawProblem, (people: string[], rules: Rules) => string> = {
   'too-few-people'(people, { forced }) {
-    const left = people.filter((id) => !forced.flat().includes(id)).map(nameOf)
     if (people.length === 0) return words().pick3
+    // Whoever is on a closed loop of forced rules is out of the draw's own loop.
+    const receiverOf = new Map(forced)
+    const onClosedLoop = (id: string) => {
+      let at = receiverOf.get(id)
+      for (let steps = 0; at !== undefined && at !== id && steps < people.length; steps++) at = receiverOf.get(at)
+      return at === id
+    }
+    const left = people.filter((id) => !onClosedLoop(id)).map(nameOf)
     return words().tooFew(left, left.length < people.length)
   },
   'forced-partner-missing'(people, { forced }) {
-    const [a, b] = forced.find(([a, b]) => people.includes(a) !== people.includes(b))!
-    const [here, missing] = people.includes(a) ? [a, b] : [b, a]
-    return words().partnerMissing(nameOf(here), nameOf(missing))
+    const [giver, receiver] = forced.find(([a, b]) => people.includes(a) !== people.includes(b))!
+    return words().partnerMissing(nameOf(giver), nameOf(receiver), nameOf(people.includes(giver) ? receiver : giver))
   },
   'forced-twice'(people, { forced }) {
-    const twice = people.find((id) => forced.flat().filter((x) => x === id).length > 1)!
-    return words().forcedTwice(nameOf(twice))
+    const twice = (side: 0 | 1) => people.find((id) => forced.filter((rule) => rule[side] === id).length > 1)
+    const giver = twice(0)
+    return giver ? words().givesTwice(nameOf(giver)) : words().getsTwice(nameOf(twice(1)!))
   },
   'forced-and-blocked': () => words().forcedAndBlocked,
   'too-many-blocks': () => words().tooManyBlocks,
@@ -214,18 +218,21 @@ Object.assign(actions, {
   async addRule(form: HTMLElement) {
     const [a, b, type] = ['a', 'b', 'type'].map((name) => textIn(form, name)) as [string, string, string]
     if (a === b) throw new Problem('same-person', words().samePerson)
-    if (data.rules.some((r) => [r.a, r.b].includes(a) && [r.a, r.b].includes(b))) {
+    // Only two people who each buy for the other may have two rules.
+    const between = data.rules.filter((r) => [r.a, r.b].includes(a) && [r.a, r.b].includes(b))
+    if (between.some((r) => type === 'block' || r.type === 'block' || r.a === a)) {
       throw new Problem('rule-exists', words().ruleExists(nameOf(a), nameOf(b)))
     }
-    const taken = [a, b].find((id) => data.rules.some((r) => r.type === 'force' && [r.a, r.b].includes(id)))
-    if (type === 'force' && taken) throw new Problem('forced-twice', words().alreadyForced(nameOf(taken)))
+    const forced = data.rules.filter((r) => r.type === 'force')
+    if (type === 'force' && forced.some((r) => r.a === a)) throw new Problem('forced-twice', words().alreadyGives(nameOf(a)))
+    if (type === 'force' && forced.some((r) => r.b === b)) throw new Problem('forced-twice', words().alreadyGets(nameOf(b)))
     await api('POST /api/admin/rules', { a, b, type })
-    await open('pairs', words().ruleAdded)
+    await open('more', words().ruleAdded)
   },
 
   async removeRule({ dataset: { a, b } }: HTMLElement) {
     await api('DELETE /api/admin/rules', { a, b })
-    await open('pairs', words().ruleRemoved)
+    await open('more', words().ruleRemoved)
   },
 
   toggle(button: HTMLElement) {
@@ -275,10 +282,10 @@ Object.assign(actions, {
       no: words().goBack,
       async run() {
         const matches = await api<{ giver: string; receiver: string }[]>('GET /api/admin/reveal')
-        page('reveal', 'coral', words().everyMatch, sprite('penguin', 'idle'), undefined, html`
+        page('more', 'coral', words().everyMatch, sprite('penguin', 'idle'), undefined, html`
           <ul class="rows">${matches.map(({ giver, receiver }) => html`<li class="pair match">${face(person(giver).animal)}<p class="who">${nameOf(giver)}<small>${words().buysFor}</small></p>
-            <span class="half"><span class="arrow" style="transform:rotate(90deg)">${icon('up')}</span>${face(person(receiver).animal)}<p class="who">${nameOf(receiver)}</p></span></li>`)}</ul>
-          <button class="btn" data-do="tab" data-id="reveal">${words().hideMatches}</button>`)
+            <span class="half"><span class="arrow">${icon('right')}</span>${face(person(receiver).animal)}<p class="who">${nameOf(receiver)}</p></span></li>`)}</ul>
+          <button class="btn" data-do="tab" data-id="more">${words().hideMatches}</button>`)
       },
     }),
 })

@@ -29,7 +29,8 @@ Last updated 2026-12-17.
 **The site went online for testing on 2026-12-17** at https://santa.mphkamelathos.gr. The keys are in Cloudflare as Worker secrets. Emails use a Resend key that can only send, named `secret-santa-live-site`. The group password is set.
 The owner logged in and published the Google app. `server/daily.ts` checks every day that the database and Google login answer, and emails the admin if not.
 The practice draw with real people worked, and its data is cleared.
-Later on 2026-12-17: the Greek login button says "Είσοδος", on phones every title starts at the same height whether or not the screen has the top bar, and the phone's address bar takes each screen's color (`theme-color`, set in `show()` in `web/ui.ts`). All three are online.
+Later on 2026-12-17, not online yet: a “buys for” rule is one-way, and the admin's tabs are People, Draw and More. It needs `20261218000005_one_way_rules.sql` applied before the next deploy.
+Earlier on 2026-12-17: the Greek login button says "Είσοδος", on phones every title starts at the same height whether or not the screen has the top bar, and the phone's address bar takes each screen's color (`theme-color`, set in `show()` in `web/ui.ts`). All three are online.
 **Next step:** the owner has the invite link, and sends it, approves people and starts the real draw. The public Google client ID and Turnstile site key are in `web/config.ts`.
 To update the site: apply new migrations, `npm run build`, then `npx wrangler deploy`. Secrets stay as they are.
 The Supabase project is `Secret-Santa`, in Ireland. All four migrations are applied, new accounts are blocked without a join pass, and email login is off.
@@ -47,7 +48,7 @@ Chosen by the owner:
 | Getting in | Shared group password, which the admin can edit, then admin approval. The server checks the password, and no account can be created without it |
 | Protection | The whole site sits behind Cloudflare, with a human check on every password try and rate limits. Bot Fight Mode stays off, because it covers the whole domain and can block the pictures in emails. The browser never talks to Supabase directly |
 | Emails | Branded to match the site, with the pixel animals |
-| Pairs | Admin can block two people from drawing each other, or force two people to draw each other |
+| Pairs | Admin can keep two people apart, or say one person buys for another |
 | Deleting an account after the draw | The gap is fixed automatically and the affected people are emailed |
 | Extras | No budget and no wishlists |
 | Language | English and Greek. A switch on the first screen and in Settings. It starts in the phone's own language, and emails use the person's choice |

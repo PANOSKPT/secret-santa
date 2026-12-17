@@ -11,28 +11,40 @@ export type Problem =
 
 export type DrawResult = { matches: Match[] } | { problem: Problem }
 
-/** Forced pairs draw each other. Everyone else forms one random loop. */
+/**
+ * A forced rule makes its giver buy for its receiver. Forced rules that come back to where they
+ * started stand alone. Everyone else forms one random loop, where a chain of forced rules moves as one block.
+ */
 export function draw(people: readonly string[], rules: Rules): DrawResult {
+  const everyone = new Set(people)
   const isBlocked = pairLookup(rules.blocked)
-  const loose = new Set(people)
-  const matches: Match[] = []
+  const receiverOf = new Map<string, string>()
+  const giverOf = new Map<string, string>()
 
-  for (const [a, b] of rules.forced) {
-    const aIsIn = people.includes(a)
-    const bIsIn = people.includes(b)
-    if (!aIsIn && !bIsIn) continue
-    if (aIsIn !== bIsIn) return { problem: 'forced-partner-missing' }
-    if (!loose.has(a) || !loose.has(b)) return { problem: 'forced-twice' }
-    if (isBlocked(a, b)) return { problem: 'forced-and-blocked' }
-    loose.delete(a)
-    loose.delete(b)
-    matches.push({ giver: a, receiver: b }, { giver: b, receiver: a })
+  for (const [giver, receiver] of rules.forced) {
+    const giverIsIn = everyone.has(giver)
+    if (!giverIsIn && !everyone.has(receiver)) continue
+    if (giverIsIn !== everyone.has(receiver)) return { problem: 'forced-partner-missing' }
+    if (receiverOf.has(giver) || giverOf.has(receiver)) return { problem: 'forced-twice' }
+    if (isBlocked(giver, receiver)) return { problem: 'forced-and-blocked' }
+    receiverOf.set(giver, receiver)
+    giverOf.set(receiver, giver)
   }
 
-  if (loose.size === 0 && matches.length > 0) return { matches }
-  if (loose.size < 3) return { problem: 'too-few-people' }
+  const blocks = [...everyone].filter((person) => !giverOf.has(person)).map((start) => {
+    const chain = [start]
+    for (let next = receiverOf.get(start); next !== undefined; next = receiverOf.get(next)) chain.push(next)
+    return chain
+  })
+  const inLoop = new Set(blocks.flat())
+  const matches: Match[] = [...everyone]
+    .filter((giver) => !inLoop.has(giver))
+    .map((giver) => ({ giver, receiver: receiverOf.get(giver)! }))
 
-  const loop = randomLoop([...loose], isBlocked)
+  if (inLoop.size === 0 && matches.length > 0) return { matches }
+  if (inLoop.size < 3) return { problem: 'too-few-people' }
+
+  const loop = randomLoop(blocks, isBlocked)
   if (!loop) return { problem: 'too-many-blocks' }
   loop.forEach((giver, i) => matches.push({ giver, receiver: loop[(i + 1) % loop.length]! }))
   return { matches }
@@ -47,12 +59,12 @@ export function repair(matches: readonly Match[], leaver: string, rules: Rules):
   const isBlocked = pairLookup(rules.blocked)
   if (giver !== receiver) return isBlocked(giver, receiver) ? null : [{ giver, receiver }]
 
-  const isForced = pairLookup(rules.forced)
+  const isForced = (m: Match) => rules.forced.some(([a, b]) => a === m.giver && b === m.receiver)
   const openings = matches.filter(
     (m) =>
       m.giver !== leaver &&
       m.receiver !== leaver &&
-      !isForced(m.giver, m.receiver) &&
+      !isForced(m) &&
       !isBlocked(m.giver, giver) &&
       !isBlocked(giver, m.receiver),
   )
@@ -64,31 +76,70 @@ export function repair(matches: readonly Match[], leaver: string, rules: Rules):
   ]
 }
 
-const ATTEMPTS = 50
+const TRIES = 20
+const STEPS_PER_TRY = 60
 
-function randomLoop(people: string[], isBlocked: PairLookup): string[] | null {
-  for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
-    const loop = shuffled([...people])
-    if (separateBlocked(loop, isBlocked)) return loop
+/**
+ * Puts the blocks in a random order where nobody buys for someone they are kept apart from.
+ * A try backs up through every order. One that runs out of steps starts over in a new random order,
+ * since an early wrong turn can hide a quick answer. A try that finishes in time proves there is no loop.
+ */
+function randomLoop(blocks: string[][], isBlocked: PairLookup): string[] | null {
+  const fits = (from: string[], to: string[]) => from.at(-1) !== to[0] && !isBlocked(from.at(-1)!, to[0]!)
+  const after = blocks.map((from) => blocks.flatMap((to, j) => (fits(from, to) ? [j] : [])))
+  const before = blocks.map((to) => blocks.flatMap((from, j) => (fits(from, to) ? [j] : [])))
+  for (let attempt = 0; attempt < TRIES; attempt++) {
+    after.forEach(shuffled)
+    const order = tryLoop(after, before)
+    if (order !== 'out-of-steps') return order && order.flatMap((i) => blocks[i]!)
   }
   return null
 }
 
-/** Each flip removes a blocked neighbour and adds none, so this always ends. */
-function separateBlocked(loop: string[], isBlocked: PairLookup): boolean {
-  for (;;) {
-    const bad = loop.findIndex((person, i) => isBlocked(person, loop[(i + 1) % loop.length]!))
-    if (bad === -1) return true
+/** `after` and `before` list, for each block, the blocks that may come right after it and right before it. */
+function tryLoop(after: number[][], before: number[][]): number[] | null | 'out-of-steps' {
+  const links = (i: number) => after[i]!.length + before[i]!.length
+  // Every loop goes through each block, so it may start at the hardest one to place, where dead ends show up soonest.
+  const first = after.reduce((best, _, i) => (links(i) < links(best) ? i : best), 0)
+  const order = [first]
+  const used = after.map((_, i) => i === first)
+  let steps = 0
 
-    loop.push(...loop.splice(0, bad + 1))
-    const first = loop[0]!
-    const last = loop.at(-1)!
-    const flipEnd = loop.findIndex(
-      (person, i) => i > 0 && i < loop.length - 1 && !isBlocked(last, person) && !isBlocked(first, loop[i + 1]!),
-    )
-    if (flipEnd === -1) return false
-    loop.unshift(...loop.splice(0, flipEnd + 1).reverse())
+  /** Counts the unused blocks a walk through unused blocks can reach from `start`. */
+  const reachable = (start: number, neighbours: number[][]) => {
+    const found = [start]
+    const seen = [...used]
+    for (let i = 0; i < found.length; i++) {
+      for (const next of neighbours[found[i]!]!) {
+        if (!seen[next]) {
+          seen[next] = true
+          found.push(next)
+        }
+      }
+    }
+    return found.length - 1
   }
+  // Every unused block must still be reachable from the end of the line, and must still lead back to the start.
+  const canStillClose = (last: number) => {
+    const left = after.length - order.length
+    return reachable(last, after) === left && reachable(first, before) === left
+  }
+
+  const extend = (last: number): boolean => {
+    if (order.length === after.length) return after[last]!.includes(first)
+    if (++steps > STEPS_PER_TRY || !canStillClose(last)) return false
+    for (const next of after[last]!) {
+      if (used[next]) continue
+      used[next] = true
+      order.push(next)
+      if (extend(next)) return true
+      used[next] = false
+      order.pop()
+    }
+    return false
+  }
+  if (extend(first)) return order
+  return steps > STEPS_PER_TRY ? 'out-of-steps' : null
 }
 
 type PairLookup = (a: string, b: string) => boolean

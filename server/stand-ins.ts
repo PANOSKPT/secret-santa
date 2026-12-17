@@ -20,25 +20,33 @@ export const env = {
   VISITOR_LIMIT: { limit: async ({ key }: { key: string }) => ({ success: key !== visitors.tooFast }) },
 }
 
-export const db = await PGlite.create({ loadDataDir: await dataDir(), extensions: { pgcrypto } })
-after(() => db.close())
-await db.exec(`
-  create role anon;
-  create role authenticated;
-  create role service_role bypassrls;
-  create role supabase_auth_admin;
-  create schema extensions;
-  create schema auth;
-  create table auth.users (id uuid primary key default gen_random_uuid(), email text unique, google_sub text unique);
-  create function auth.uid() returns uuid language sql stable
-    as $$ select (nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub')::uuid $$;
-  grant usage on schema auth to anon, authenticated, service_role;
-  -- What projects that expose new tables by default do.
-  alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
-  alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
-`)
 const migrations = new URL('../supabase/migrations/', import.meta.url)
-for (const file of readdirSync(migrations).sort()) await db.exec(readFileSync(new URL(file, migrations), 'utf8'))
+
+/** A database like the Supabase one, with the migrations that come before the one named. */
+export async function newDatabase(beforeMigration = '~') {
+  const db = await PGlite.create({ loadDataDir: await dataDir(), extensions: { pgcrypto } })
+  after(() => db.close())
+  await db.exec(`
+    create role anon;
+    create role authenticated;
+    create role service_role bypassrls;
+    create role supabase_auth_admin;
+    create schema extensions;
+    create schema auth;
+    create table auth.users (id uuid primary key default gen_random_uuid(), email text unique, google_sub text unique);
+    create function auth.uid() returns uuid language sql stable
+      as $$ select (nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub')::uuid $$;
+    grant usage on schema auth to anon, authenticated, service_role;
+    -- What projects that expose new tables by default do.
+    alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
+    alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
+  `)
+  for (const file of readdirSync(migrations).sort()) {
+    if (file < beforeMigration) await db.exec(readFileSync(new URL(file, migrations), 'utf8'))
+  }
+  return db
+}
+export const db = await newDatabase()
 
 /** Runs SQL directly in the database as a Supabase role, the way someone holding its key could. */
 export function asRole(role: string, userId: string | null, sql: string, params: unknown[] = []) {

@@ -22,3 +22,5 @@ a.link { display: grid; place-items: center; color: inherit; }
   .screen[lang] .sky { min-height: 40vh; }
   .screen[lang] .stage { position: fixed; }
 }
+/* The rule form names its two people by the kind of rule picked. */
+form:has([value=force]:checked) .apart, form:not(:has([value=force]:checked)) .buys { display: none; }

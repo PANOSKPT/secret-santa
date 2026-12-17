@@ -4,7 +4,7 @@ import { language } from './words.ts'
 
 const en = {
   nav: 'Admin',
-  tabs: { people: 'People', pairs: 'Pairs', draw: 'Draw', reveal: 'Reveal' },
+  tabs: { people: 'People', draw: 'Draw', more: 'More' },
   someone: 'Someone',
   needsRedraw: 'Someone left and nobody could take over their gift. Draw again.',
 
@@ -34,24 +34,26 @@ const en = {
   cancel: 'Cancel',
   passwordSaved: (link: string) => `Saved. Invite link: ${link}`,
 
+  more: 'More',
   pairs: 'Pairs',
   person: 'Person',
   and: 'And',
+  from: 'From',
+  for: 'For',
   pick: 'Pick',
   pickPerson: 'Pick a person',
   rule: 'Rule',
   keepApart: 'Keep apart',
-  mustMatch: 'Must match',
+  buyFor: 'Buys for',
   addRule: 'Add rule',
-  rules: 'Rules',
   noRules: 'No rules. Anyone can draw anyone.',
-  both: (a: string, b: string) => `${a} and ${b}`,
-  getEachOther: 'Get each other',
-  keptApart: 'Kept apart',
+  buysForName: (a: string, b: string) => `${a} buys for ${b}`,
+  keptApart: (a: string, b: string) => `${a} and ${b} are kept apart`,
   removeRule: (a: string, b: string) => `Remove the rule for ${a} and ${b}`,
   samePerson: 'Pick two different people.',
   ruleExists: (a: string, b: string) => `${a} and ${b} already have a rule.`,
-  alreadyForced: (name: string) => `${name} is already in a forced pair.`,
+  alreadyGives: (name: string) => `${name} already buys for someone.`,
+  alreadyGets: (name: string) => `Someone already buys for ${name}.`,
   ruleAdded: 'Rule added.',
   ruleRemoved: 'Rule removed.',
 
@@ -78,14 +80,15 @@ const en = {
   changed: 'Something changed in the meantime. Check this page first.',
 
   pick3: 'Pick at least 3 people.',
-  /** One person, or two who would draw each other, are left outside the forced pairs. */
+  /** One person, or two who would draw each other, are left outside the people who buy for each other by rule. */
   tooFew: (left: string[], hasForced: boolean) =>
     `${left.length === 1 ? `${left[0]} has nobody to draw.` : `${left.join(' and ')} would just get each other.`} ` +
-    `Add ${3 - left.length} more${hasForced ? ' or remove a forced pair' : ''}.`,
-  partnerMissing: (here: string, missing: string) =>
-    `${here} must match ${missing}, who isn’t in. Add ${missing} or remove that rule.`,
-  forcedTwice: (name: string) => `${name} is in two forced pairs. Remove one.`,
-  forcedAndBlocked: 'Two people must match and are also kept apart. Remove one of those rules.',
+    `Add ${3 - left.length} more${hasForced ? ' or remove a “Buys for” rule' : ''}.`,
+  partnerMissing: (giver: string, receiver: string, missing: string) =>
+    `${giver} buys for ${receiver}, but ${missing} isn’t in. Add ${missing} or remove that rule.`,
+  givesTwice: (name: string) => `${name} buys for two people. Remove one of those rules.`,
+  getsTwice: (name: string) => `Two people buy for ${name}. Remove one of those rules.`,
+  forcedAndBlocked: 'Two people are kept apart, but one also buys for the other. Remove one of those rules.',
   tooManyBlocks: 'The blocked pairs leave no way to match everyone. Remove one.',
 
   emergency: 'Emergency reveal',
@@ -103,7 +106,7 @@ const en = {
 
 const el: typeof en = {
   nav: 'Διαχείριση',
-  tabs: { people: 'Παρέα', pairs: 'Ζευγάρια', draw: 'Κλήρωση', reveal: 'Χαρτάκια' },
+  tabs: { people: 'Παρέα', draw: 'Κλήρωση', more: 'Επιπλέον' },
   someone: 'Κάποιο άτομο',
   needsRedraw: 'Ένα άτομο έφυγε και δεν βρέθηκε ποιος να αναλάβει το δώρο του. Κάνε νέα κλήρωση.',
 
@@ -133,24 +136,26 @@ const el: typeof en = {
   cancel: 'Άκυρο',
   passwordSaved: (link) => `Αποθηκεύτηκε. Σύνδεσμος πρόσκλησης: ${link}`,
 
+  more: 'Επιπλέον',
   pairs: 'Ζευγάρια',
   person: 'Άτομο',
   and: 'Και',
+  from: 'Από',
+  for: 'Για',
   pick: 'Διάλεξε',
   pickPerson: 'Διάλεξε ένα άτομο',
   rule: 'Κανόνας',
   keepApart: 'Όχι μαζί',
-  mustMatch: 'Σίγουρα μαζί',
+  buyFor: 'Αγοράζει για',
   addRule: 'Προσθήκη κανόνα',
-  rules: 'Κανόνες',
   noRules: 'Δεν υπάρχουν κανόνες. Όλοι μπορούν να τύχουν σε όλους.',
-  both: (a, b) => `${a} και ${b}`,
-  getEachOther: 'Σίγουρα μαζί',
-  keptApart: 'Όχι μαζί',
+  buysForName: (a, b) => `${a} αγοράζει για: ${b}`,
+  keptApart: (a, b) => `${a} και ${b} δεν θα τύχουν μεταξύ τους`,
   removeRule: (a, b) => `Αφαίρεση κανόνα: ${a} και ${b}`,
   samePerson: 'Διάλεξε δύο διαφορετικά άτομα.',
   ruleExists: (a, b) => `${a} και ${b} έχουν ήδη κανόνα.`,
-  alreadyForced: (name) => `${name} είναι ήδη σε υποχρεωτικό ζευγάρι.`,
+  alreadyGives: (name) => `${name} αγοράζει ήδη για κάποιο άτομο.`,
+  alreadyGets: (name) => `Κάποιο άτομο αγοράζει ήδη για: ${name}.`,
   ruleAdded: 'Ο κανόνας προστέθηκε.',
   ruleRemoved: 'Ο κανόνας αφαιρέθηκε.',
 
@@ -179,11 +184,12 @@ const el: typeof en = {
   pick3: 'Διάλεξε τουλάχιστον 3 άτομα.',
   tooFew: (left, hasForced) =>
     `${left.length === 1 ? `${left[0]} δεν έχει κανένα όνομα να τραβήξει.` : `${left.join(' και ')} θα έπαιρναν δώρο μόνο μεταξύ τους.`} ` +
-    `Πρόσθεσε ${left.length === 2 ? 'άλλο 1 άτομο' : `άλλα ${3 - left.length} άτομα`}${hasForced ? ' ή αφαίρεσε ένα υποχρεωτικό ζευγάρι' : ''}.`,
-  partnerMissing: (here, missing) =>
-    `${here} και ${missing} πρέπει να είναι μαζί, αλλά ${missing} δεν παίζει. Πρόσθεσε κι αυτό το άτομο ή αφαίρεσε τον κανόνα.`,
-  forcedTwice: (name) => `${name} είναι σε δύο υποχρεωτικά ζευγάρια. Αφαίρεσε το ένα.`,
-  forcedAndBlocked: 'Δύο άτομα είναι και «Σίγουρα μαζί» και «Όχι μαζί». Αφαίρεσε τον έναν κανόνα.',
+    `Πρόσθεσε ${left.length === 2 ? 'άλλο 1 άτομο' : `άλλα ${3 - left.length} άτομα`}${hasForced ? ' ή αφαίρεσε έναν κανόνα «Αγοράζει για»' : ''}.`,
+  partnerMissing: (giver, receiver, missing) =>
+    `${giver} αγοράζει για: ${receiver}. Όμως ${missing} δεν παίζει. Πρόσθεσε κι αυτό το άτομο ή αφαίρεσε τον κανόνα.`,
+  givesTwice: (name) => `${name} αγοράζει για δύο άτομα. Αφαίρεσε τον έναν κανόνα.`,
+  getsTwice: (name) => `Δύο άτομα αγοράζουν για το ίδιο άτομο: ${name}. Αφαίρεσε τον έναν κανόνα.`,
+  forcedAndBlocked: 'Δύο άτομα είναι «Όχι μαζί», αλλά το ένα αγοράζει και για το άλλο. Αφαίρεσε τον έναν κανόνα.',
   tooManyBlocks: 'Με τόσα «Όχι μαζί» δεν βγαίνει κλήρωση για όλους. Αφαίρεσε ένα.',
 
   emergency: 'Για ώρα ανάγκης',

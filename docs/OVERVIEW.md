@@ -41,13 +41,13 @@ The phone never talks to Supabase or Resend. Everything goes through our server,
 **Staying logged in.** The login is in cookies that page code cannot read. They last up to a year. An iPhone may clear them sooner, and then the friend logs in with Google again. Nothing is lost.
 
 **The draw**
-1. The server puts forced pairs together first. Everyone else goes into one random loop, so nobody gets themselves.
+1. The server lines up the people the admin's rules say buy for each other. Rules that come full circle stand alone. Everyone else goes into one random loop with those lines in it, so nobody gets themselves.
 2. The draw is saved all at once or not at all. If someone left in that same second, the server refuses and asks the admin to look again.
 3. Everyone in the draw gets an email in their own language. It never says who the match is, because emails show on lock screens.
 
 **Opening a match.** The name is fetched only when the curtain opens. It is not hidden in the page before that.
 
-**Someone leaves after the draw.** Their data is deleted at once. The person who was buying for them takes over the leaver's match, and gets an email. If the leaver was in a forced pair, two people's matches change instead. Everyone else's stays the same. If no fix respects the rules, the admin gets an email to draw again.
+**Someone leaves after the draw.** Their data is deleted at once. The person who was buying for them takes over the leaver's match, and gets an email. If the leaver and someone else had to buy for each other, two people's matches change instead. Everyone else's stays the same. If no fix respects the rules, the admin gets an email to draw again.
 
 **The daily check.** Every day at 08:00 UTC (10:00 in Greece in winter, 11:00 in summer) the server checks that the database and Google login answer. If they don't, it waits a minute and tries again, then emails the admin once a day until they work.
 
@@ -73,7 +73,7 @@ The database enforces the friend column by itself. A friend who found a way to a
 | Wrong passwords | 5 per internet connection | A 15-minute wait. **Friends on the same Wi-Fi share the 5 tries** |
 | Wrong passwords, everyone together | 100 in an hour | Nobody can join until it drops. This stops attacks from many places. People with an account can still log in |
 | Requests | About 120 a minute per internet connection | "That was a bit fast." An open waiting page uses 4 a minute, so about 25 phones on one Wi-Fi can reach it |
-| Group size | At least 3 people. Most rules are fine, but blocking over two thirds of all pairs can make it refuse a draw that was possible | A message that says what to remove |
+| Group size | At least 3 people. Most rules are fine, but in a group of 12 or more, blocking over half of all pairs can make it refuse a draw that was possible | A message that says what to remove |
 | Adding someone after the draw | Not built | Draw again, and everyone gets a new match and an email |
 
 ### Resend (emails)
