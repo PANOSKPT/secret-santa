@@ -144,7 +144,7 @@ Current iPhones, Android phones and PCs. An iPhone needs iOS 15.4 or newer. The 
 
 These need the real site, real phones or real inboxes:
 
-- iPhones and Safari. Only Chrome's engine was used for testing
+- Safari in the automatic tests. They use only Chrome's engine. The owner confirmed the site works on an iPhone
 - How the emails look in Apple Mail. In Gmail they land in the Primary tab
 - The 10 ms limit on Cloudflare itself
 - The daily check warning about a real pause. It was tested with a stand-in

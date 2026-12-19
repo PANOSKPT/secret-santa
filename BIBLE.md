@@ -13,7 +13,7 @@ The owner is the admin and runs the draw. Some friends will not be in the room, 
 
 ## Status
 
-Last updated 2026-12-18.
+Last updated 2026-12-19.
 
 - [x] GitHub repo, public since 2026-12-17 with a cleaned history. The older, private one is `secret-santa-private`
 - [x] Plan written
@@ -21,7 +21,7 @@ Last updated 2026-12-18.
 - [x] Stage 0: accounts and domain (all connected, the site is online, and the Google app is published)
 - [x] Stage 1: design (the snow stage, in `design/`)
 - [x] Stage 2: database and draw (reviewed, and checked against the real Supabase project)
-- [ ] Stage 3: joining and login (screens built in `web/`, reviewed, and tested in a browser; real Google login works; still needs more real phones)
+- [ ] Stage 3: joining and login (screens built in `web/`, reviewed, and tested in a browser; real Google login works, and the owner confirmed an iPhone works)
 - [x] Stage 4: admin tab and swipe-up card (a practice draw with 3 real people worked)
 - [ ] Stage 5: emails (built, reviewed and tested with a stand-in for Resend; real emails land in Gmail's Primary tab; Apple Mail not checked)
 - [ ] Stage 6: launch
@@ -34,7 +34,8 @@ On 2026-12-18 the admin changes from the day before, the three new animals and t
 Online since 2026-12-18: a What's new card, which friends see once per phone on their home screen and can open again from Settings. Its entries are in `web/news.ts`. `scripts/announce.ts` emails the newest one to every member, see `server/README.md`.
 Online since 2026-12-18: Settings → What's new opens an Updates page («Νέα») that lists every entry in `web/news.ts` as cards, newest first, in one centered column on PC.
 Online since 2026-12-18: each update has a share link (`/updates/<id>`, Greek `/el/updates/<id>`) with its own link preview, and a Share button on its card. `design/share.ts` draws the previews and an Instagram story.
-**Next step:** the owner has the invite link, and sends it, approves people and starts the real draw. The public Google client ID and Turnstile site key are in `web/config.ts`.
+**The real draw has happened** (the owner confirmed it on 2026-12-19). The matches are real: never clear or redraw them unless the owner asks.
+The public Google client ID and Turnstile site key are in `web/config.ts`.
 To update the site: apply new migrations, `npm run build`, then `npx wrangler deploy`. Secrets stay as they are.
 The Supabase project is `Secret-Santa`, in Ireland. All six migrations are applied, new accounts are blocked without a join pass, and email login is off.
 Other things run on the owner's domain. Only ever add or change records for `santa` and names under it.
