@@ -13,7 +13,7 @@ The owner is the admin and runs the draw. Some friends will not be in the room, 
 
 ## Status
 
-Last updated 2026-12-19.
+Last updated 2026-12-20.
 
 - [x] GitHub repo, public since 2026-12-17 with a cleaned history. The older, private one is `secret-santa-private`
 - [x] Plan written
@@ -36,7 +36,7 @@ Online since 2026-12-18: Settings → What's new opens an Updates page («Νέα
 Online since 2026-12-18: each update has a share link (`/updates/<id>`, Greek `/el/updates/<id>`) with its own link preview, and a Share button on its card. `design/share.ts` draws the previews and an Instagram story.
 **The real draw has happened** (the owner confirmed it on 2026-12-19). The matches are real: never clear or redraw them unless the owner asks.
 The public Google client ID and Turnstile site key are in `web/config.ts`.
-To update the site: apply new migrations, `npm run build`, then `npx wrangler deploy`. Secrets stay as they are.
+To update the site, see "Updating the site" below.
 The Supabase project is `Secret-Santa`, in Ireland. All six migrations are applied, new accounts are blocked without a join pass, and email login is off.
 Other things run on the owner's domain. Only ever add or change records for `santa` and names under it.
 Resend sends from `santa.mphkamelathos.gr`. Its four records are in Cloudflare with the comment "Secret Santa email (Resend)".
@@ -81,6 +81,28 @@ An invite link is the site's address, then `#` and the group password.
 
 If a push over 1 MB fails with HTTP 401, use `git -c http.postBuffer=10485760 push`.
 Server code must stay under 10 ms of computing time per request, which is Cloudflare's free limit.
+
+## Updating the site
+
+Pushing to GitHub does not change the live site. Only a deploy does.
+
+1. Change the code, run the checks, show the owner, and wait for their yes.
+2. Commit and push to GitHub.
+3. If there are new migrations, apply them before deploying. Members and matches are real, so a migration must keep them.
+4. `npm run build`, then `npx wrangler deploy`. Then check the live site.
+
+A deploy replaces the pages and the server code. It does not touch the database or the Worker secrets.
+
+| To do this | You need |
+|---|---|
+| Push | This computer's GitHub login |
+| Deploy | A Cloudflare API token (template "Edit Cloudflare Workers") |
+| Apply migrations, or query the live database | A Supabase access token |
+| Email an update with `scripts/announce.ts --send` | A Resend key |
+
+Ask for these through the private secret form. The saved copies can disappear, for example after a restart, so check that the file exists and ask again if it does not. When only checking the live draw, read counts, never who got whom.
+
+**The site does not use those tokens.** It has its own Supabase project keys, kept as Worker secrets in Cloudflare, which cannot be read back. Deleting a Supabase access token is safe. Deleting the project's API keys, or the Resend key `secret-santa-live-site`, breaks the site.
 
 ## Design references
 
