@@ -1,7 +1,7 @@
 // Checks by code that no animal, tree, sign or label covers a text or another label, and nothing leaves the screen, on every slide of the
 // real story, from design/part-two/sweep.mjs. It walks the made-up stories of the try file (scripts/try-wrapped.ts) with motion turned off,
 // and compares the drawn pixels, not the boxes around them. The window is the whole story here: there is no prototype bar.
-// BROWSER=... node scripts/sweep-wrapped.ts <try.html> [cases, comma separated] [phone|pc|side|<widths>:<from-to-step>|<w>x<h>,...] [en,el]
+// BROWSER=... node scripts/sweep-wrapped.ts <try.html> [cases, comma separated] [phone|pc|short|side|<widths>:<from-to-step>|<w>x<h>,...] [en,el]
 // It ends with an error when it finds something.
 import { mkdirSync, rmSync } from 'node:fs'
 import { setTimeout as sleep } from 'node:timers/promises'
@@ -11,8 +11,8 @@ import puppeteer from 'puppeteer-core'
 
 const [file, cases = 'normal,each,left,three,twelve,thirty,long,same', where = 'phone', languages = 'en,el'] = process.argv.slice(2)
 if (!file) throw new Error('Say which try file: node scripts/sweep-wrapped.ts <try.html>')
-// side is a phone held sideways.
-const ranges: Record<string, string> = { phone: '320,360,390,412,430:560-900-20', pc: '1000,1120,1280,1366,1440,1920:600-900-50', side: '568x320,667x375,844x390,932x430' }
+// side is a phone held sideways, short the lowest PC windows.
+const ranges: Record<string, string> = { phone: '320,360,390,412,430:560-900-20', pc: '1000,1120,1280,1366,1440,1920:600-900-50', short: '1000,1120,1280,1366,1440,1920:556-616-10', side: '568x320,667x375,844x390,932x430' }
 const chosen = ranges[where] ?? where
 const sizes = chosen.includes('x')
   ? chosen.split(',').map((size) => size.split('x').map(Number) as [number, number])
@@ -21,7 +21,7 @@ const sizes = chosen.includes('x')
       const [from, to, step] = range.split('-').map(Number) as [number, number, number]
       return widths.split(',').flatMap((w) => Array.from({ length: Math.floor((to - from) / step) + 1 }, (_, i) => [Number(w), from + i * step] as [number, number]))
     })()
-if (!sizes.length || sizes.flat().some(Number.isNaN)) throw new Error('sizes are written like phone, pc, side, 320,390:560-900-20 or 844x390,667x375')
+if (!sizes.length || sizes.flat().some(Number.isNaN)) throw new Error('sizes are written like phone, pc, short, side, 320,390:560-900-20 or 844x390,667x375')
 
 // One browser at a time on this computer.
 const lock = '/tmp/santa-browser-lock'

@@ -471,6 +471,17 @@
   @container land (max-height: 339px) and (max-width: 1199px) { .w-a.w-s-thanks .w-land > * { --L: 4; } }
   @container land (max-height: 479px) and (max-width: 1199px) { .w-a .w-moon { --s: 4; bottom: round(60%, 1px); } }
 }
+/* The lowest PC windows: the words get smaller, so they stay in the sky and clear of the animals, whose size does not change. */
+@media (min-width: 1000px) and (min-height: 556px) and (max-height: 610px) {
+  .w-a.w-s-animals h1 .w-big { font-size: 104px; } :lang(el) .w-a.w-s-animals h1 .w-big { margin-bottom: 10px; }
+  .w-a.w-s-opening h1 .w-big { font-size: 92px; } .w-a.w-s-opening > .w-slide > .w-say { min-width: 390px; } /* wide enough that its small lines stay whole */
+  .w-a.w-s-opening .w-sign.w-little { bottom: round(calc(var(--cy) * 1% - 2px), 1px); }
+  @container land (max-width: 719px) { .w-a.w-s-opening :is(.w-fastest, .w-sign.w-little) { display: none; } }
+  .w-a:is(.w-s-animals, .w-s-opening) h1 .w-tail { font-size: 36px; } .w-a:is(.w-s-animals, .w-s-opening) .w-say p { font-size: 22px; margin-top: 8px; }
+  .w-a.w-s-ending h1 { font-size: 60px; }
+  .w-a.w-s-thanks h1:not(:has(.w-big)) { font-size: 96px; } .w-bubble { top: auto; bottom: 92px; font-size: 22px; padding: 16px 22px 18px; } /* a note stands above the buttons */
+  .w-a.w-each .w-land > * { --L: 5; --P: 4; --g: 5; } /* the gifts they hold stay under the bar at the top */
+}
 /* The picture to share takes the room the words and the buttons leave, up to --most, so both stand clear of the snow.
    tan(atan2()) only turns two lengths into a plain number. */
 .w-a .w-sharing .w-eject { --most: .44; flex: 1; min-height: 0; width: 100%; margin: 0; container-type: size; justify-content: center; align-content: start; }
