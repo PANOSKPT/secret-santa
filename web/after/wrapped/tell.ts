@@ -20,13 +20,28 @@ export async function tell(kit: Kit, source: Source, close: () => void) {
   const slides = plan(story)
   const ballot = { busy: false, problem: null as string | null }
   let picture: Picture | undefined
-  const v = views(kit, lang, () => story, ballot, () => picture?.url ?? null)
+  let noPicture = false
+  const v = views(kit, lang, () => story, ballot, () => (noPicture ? false : picture?.url ?? null))
+  // A line only screen readers read, outside the slides, which are drawn again after each vote: it says when a vote did not save.
+  const said = document.getElementById('wrapped-said') ?? document.body.appendChild(Object.assign(document.createElement('p'), { id: 'wrapped-said', className: 'sr' }))
+  said.setAttribute('role', 'status')
+  said.textContent = ''
   const share = slides.find((s) => s.kind === 'share')!
   const me = story.people.find((p) => p.id === story.me)
 
   const player = play(kit, lang, stepsOf(slides, v), {
-    close,
-    shown: (kind) => kind === 'share' && showPicture(),
+    close() {
+      said.textContent = ''
+      close()
+    },
+    shown(kind) {
+      // A message about the vote is for the gifts slide only: it is gone once they move on.
+      if (kind !== 'gifts' && ballot.problem) {
+        ballot.problem = null
+        said.textContent = ''
+      }
+      if (kind === 'share') showPicture()
+    },
     async vote(id, button) {
       if (ballot.busy || (story.vote === id && story.votes)) return
       ballot.busy = true
@@ -45,7 +60,11 @@ export async function tell(kit: Kit, source: Source, close: () => void) {
         ballot.problem ??= w.voteFailed
       }
       ballot.busy = false
-      if (player.kind() === 'gifts') player.redraw()
+      if (player.kind() !== 'gifts') return void (ballot.problem = null)
+      player.redraw()
+      const problem = ballot.problem
+      said.textContent = ''
+      if (problem) setTimeout(() => (said.textContent = problem), 50)
     },
     share(how) {
       if (!picture) return
@@ -67,8 +86,11 @@ export async function tell(kit: Kit, source: Source, close: () => void) {
     picture = await poster(lang, me?.animal ?? null, share.kind === 'share' ? share.stats : [])
   } catch (error) {
     console.error(error)
+    noPicture = true
   }
-  if (player.kind() === 'share') showPicture()
+  if (player.kind() !== 'share' || player.gone) return
+  if (noPicture) player.redraw()
+  else showPicture()
 }
 
 function save(url: string, name: string) {

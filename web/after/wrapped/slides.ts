@@ -17,7 +17,10 @@ export type View = { color: Sky; inner: Html; more?: string; next?: string }
 /** The gifts slide's state between votes. */
 export type Ballot = { busy: boolean; problem: string | null }
 
-export function views(kit: Kit, lang: Language, current: () => Story, ballot: Ballot, picture: () => string | null) {
+/** The picture to share: its address once it is made, null while it is being made, and false if this device could not make it. */
+export type Shot = string | null | false
+
+export function views(kit: Kit, lang: Language, current: () => Story, ballot: Ballot, picture: () => Shot) {
   const { html, icon } = kit
   const w = words[lang]
   const raw = (text: string) => html(Object.assign([text], { raw: [text] }))
@@ -189,6 +192,8 @@ export function views(kit: Kit, lang: Language, current: () => Story, ballot: Ba
   /* Share. The moment: the picture slides out of a slot, like an instant photo. */
   const share = (): View => {
     const src = picture()
+    // Without the picture the slide says so, with no buttons that do nothing.
+    if (src === false) return { color: 'yellow', next: w.done, inner: html`<div class="w-sharing">${say(html`${w.share}`, w.noPicture)}</div><div class="w-floor"></div>` }
     return {
       color: 'yellow',
       next: w.done,
