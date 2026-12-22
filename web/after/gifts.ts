@@ -26,6 +26,9 @@ const words = {
   },
 }
 
+/** Typed and not saved yet, so a look at Settings loses nothing. It belongs to one person. */
+let draft: { of: string; answers: Answers } | undefined
+
 export async function open(kit: Kit) {
   const { html, scene, bar, head, stage, sprite, note, show, state, actions } = kit
   const w = () => words[kit.language()]
@@ -59,9 +62,15 @@ ${value}</textarea>`}</label>
     const answers = { got: kit.textIn(form, 'got'), thanks: kit.textIn(form, 'thanks').replace(/\r\n/g, '\n') }
     if (!(await kit.stillHere())) return
     await kit.api('POST /api/gifts', answers)
+    draft = undefined
     screen(answers, true)
   }
-  screen(await kit.api<Answers>('GET /api/gifts'), false)
+  document.oninput = () => {
+    const form = document.querySelector<HTMLElement>('[data-do=saveGift]')
+    if (form) draft = { of: state.me!.id, answers: { got: kit.textIn(form, 'got'), thanks: kit.textIn(form, 'thanks') } }
+  }
+  const saved = await kit.api<Answers>('GET /api/gifts')
+  screen(draft?.of === state.me!.id ? draft.answers : saved, false)
 }
 
 function count() {

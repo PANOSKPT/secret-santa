@@ -189,6 +189,8 @@ begin
   insert into public.votes (draw_id, member_id, gift_of) values (public.current_draw(), me, p_gift_of)
   on conflict (draw_id, member_id) do update set gift_of = excluded.gift_of;
   return null;
+exception when foreign_key_violation then
+  return 'no-gift'; -- They left at this very moment.
 end $$;
 
 -- The same as before, and it refuses once the gifts are given.
