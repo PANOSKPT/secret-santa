@@ -11,8 +11,10 @@ type Words = {
 }
 
 export type News = {
-  /** The day it went online. A newer entry has a later id. */
+  /** A short name for its link, pictures and email. It never changes once online. */
   id: string
+  /** The day it went online. Leave it out of a new entry: scripts/date-news.ts adds it on that day. */
+  date?: string
   animals: Animal[]
   /** The card's main button and what it does, from the actions in main.ts. Without one the card has a plain "Got it". */
   action?: { do: 'newAnimal' } & Record<Language, string>
@@ -20,7 +22,7 @@ export type News = {
 
 export const news: News[] = [
   {
-    id: '2026-12-23',
+    id: 'who-has-you',
     animals: ['bear', 'penguin', 'cat'],
     en: {
       title: 'Who has you?',
@@ -35,6 +37,7 @@ export const news: News[] = [
   },
   {
     id: '2026-12-18',
+    date: '2026-12-18',
     animals: ['fox', 'owl', 'bunny'],
     action: { do: 'newAnimal', en: 'Pick a new animal', el: 'Διάλεξε νέο ζωάκι' },
     en: {
@@ -49,6 +52,9 @@ export const news: News[] = [
     },
   },
 ]
+
+/** The day in Greece. An entry that is not online yet shows this. */
+export const today = () => new Intl.DateTimeFormat('sv', { timeZone: 'Europe/Athens' }).format(new Date())
 
 /** The address that opens this entry. Chat apps show its preview, drawn by design/share.ts, in the link's language. */
 export const sharePath = (entry: News, language: Language) => `${language === 'el' ? '/el' : ''}/updates/${entry.id}`

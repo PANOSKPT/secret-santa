@@ -1,5 +1,5 @@
 import { animals, api, Problem, type Animal, type GuessList, type Match, type Me, type Opened } from './api.ts'
-import { news, sharePath, type News } from './news.ts'
+import { news, sharePath, today, type News } from './news.ts'
 import { humanToken, isInAppBrowser, showGoogleButton, startHumanCheck } from './outside.ts'
 import {
   actions,
@@ -332,7 +332,7 @@ function rememberNews() {
   }
 }
 
-const isNew = () => !!news[0] && seenNews() < news[0].id
+const isNew = () => !!news[0] && seenNews() !== news[0].id
 /** The pop-up hides it from screen readers, which read the title first; the Updates page keeps it as news. */
 const sticker = (hidden = false) => html`<span class="sticker" ${hidden && html`aria-hidden="true"`}>${words().newSticker}</span>`
 const cast = (entry: News) => html`<div class="cast" aria-hidden="true">${entry.animals.map((animal) => sprite(animal, 'excited'))}</div>`
@@ -359,8 +359,9 @@ const offerNews = () => isNew() && openNews()
 function updateCard(entry: News, i: number, { fresh = false, member = true } = {}) {
   const day = new Intl.DateTimeFormat(language() === 'el' ? 'el' : 'en-GB', { day: 'numeric', month: 'long' })
   const { title, text } = entry[language()]
+  const date = entry.date ?? today()
   return html`<li class="news" style="--i:${i}"><article aria-labelledby="update-${entry.id}"><header>${fresh && sticker()}${cast(entry)}</header>
-    <div class="snow"><time datetime="${entry.id}">${day.format(new Date(`${entry.id}T12:00`))}</time>
+    <div class="snow"><time datetime="${date}">${day.format(new Date(`${date}T12:00`))}</time>
     <h2 id="update-${entry.id}" tabindex="-1">${title}</h2><p>${text}</p>${member && html`${newsAction(entry)}${shareButton(entry)}`}</div></article></li>`
 }
 

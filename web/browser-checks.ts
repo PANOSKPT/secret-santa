@@ -5,7 +5,7 @@ import { text } from 'node:stream/consumers'
 import { after, afterEach, beforeEach, test } from 'node:test'
 import { message } from '../server/emails.ts'
 import { animals } from './api.ts'
-import { news, sharePath } from './news.ts'
+import { news, sharePath, today, type News } from './news.ts'
 import { db, PASSWORD, reset, resend } from '../server/stand-ins.ts'
 import { closeSite, site, Visitor } from './browser-site.ts'
 
@@ -671,6 +671,9 @@ test('with a mouse or keyboard the curtain opens without swiping', async () => {
   await ben.sees(await matchOf('Ben'))
 })
 
+/** An update the way its card shows it. */
+const shown = (entry: News, language: 'en' | 'el') =>
+  [new Intl.DateTimeFormat(language === 'el' ? 'el' : 'en-GB', { day: 'numeric', month: 'long' }).format(new Date(`${entry.date ?? today()}T12:00`)), entry[language].title]
 const newsOpen = (visitor: Visitor) => visitor.page.$eval('#news', (news) => (news as HTMLDialogElement).open)
 /** Each update's date and title, top to bottom. */
 const updatesListed = (visitor: Visitor) =>
@@ -687,6 +690,11 @@ async function returns(name: string, options = {}) {
 test('what’s new shows once on the waiting screen, and stays closed after the X and a reload', async () => {
   await addPeople('Ben')
   const ben = await returns('Ben')
+  await ben.sees('Names are still in the hat')
+  await ben.page.waitForSelector('#news[open]')
+  // A phone that closed the update before this one sees the new one once.
+  await ben.page.evaluate((id) => { localStorage.newsSeen = id }, news[1]!.id)
+  await ben.page.reload()
   await ben.sees('Names are still in the hat')
   await ben.page.waitForSelector('#news[open]')
   assert.match(await ben.page.$eval('#news', (news) => news.textContent!), /Who has you\?.*Open your match and guess/s)
@@ -711,7 +719,7 @@ test('what’s new is in Greek too, and its page opens the animal picker', async
   await lucy.press('Ρυθμίσεις')
   await lucy.press('Τι νέο υπάρχει')
   await lucy.sees('Νέα')
-  assert.deepEqual(await updatesListed(lucy), [['23 Δεκεμβρίου', 'Ώρα να μαντέψεις'], ['18 Δεκεμβρίου', 'Τρία νέα ζωάκια']])
+  assert.deepEqual(await updatesListed(lucy), news.map((entry) => shown(entry, 'el')))
   await lucy.press('Διάλεξε νέο ζωάκι')
   await lucy.sees('Ρυθμίσεις')
   await lucy.page.waitForSelector('#picker[open]')
@@ -738,8 +746,8 @@ test('Settings lists every update newest first, each with its action, and Back r
   await ben.press('What’s new')
   await ben.sees('Updates')
   const days = await ben.page.$$eval('.updates time', (times) => times.map((time) => time.getAttribute('datetime')))
-  assert.deepEqual(days, news.map((entry) => entry.id).sort().reverse(), 'every update, newest first')
-  assert.deepEqual(await updatesListed(ben), [['23 December', 'Who has you?'], ['18 December', 'Three new friends']])
+  assert.deepEqual(days, news.map((entry) => entry.date ?? today()), 'every update, newest first')
+  assert.deepEqual(await updatesListed(ben), news.map((entry) => shown(entry, 'en')))
   assert.equal(await ben.page.$('.updates .sticker'), null, 'an update already seen is not new')
   await new Promise((done) => setTimeout(done, 500))
   assert.equal(await newsOpen(ben), false)
@@ -834,7 +842,7 @@ test('a share link shows someone logged out only that update, and the way in', a
   await addPeople('Ben')
   const eve = await visit('Eve', sharePath(news[0]!, 'el'))
   await eve.sees('Secret Santa')
-  assert.deepEqual(await updatesListed(eve), [['23 Δεκεμβρίου', 'Ώρα να μαντέψεις']], 'a Greek link opens in Greek on an English phone')
+  assert.deepEqual(await updatesListed(eve), [shown(news[0]!, 'el')], 'a Greek link opens in Greek on an English phone')
   assert.equal(await eve.page.$('.updates button'), null, 'nothing on the card needs an account')
   assert.deepEqual(eve.requests.filter((request) => request.includes('/api/')), ['GET /api/me'], 'nothing about members is asked for')
   await eve.press('Είσοδος ή εγγραφή')

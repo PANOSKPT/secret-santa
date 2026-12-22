@@ -34,7 +34,7 @@ On 2026-12-18 the admin changes from the day before, the three new animals and t
 Online since 2026-12-18: a What's new card, which friends see once per phone on their home screen and can open again from Settings. Its entries are in `web/news.ts`. `scripts/announce.ts` emails the newest one to every member, see `server/README.md`.
 Online since 2026-12-18: Settings → What's new opens an Updates page («Νέα») that lists every entry in `web/news.ts` as cards, newest first, in one centered column on PC.
 Online since 2026-12-18: each update has a share link (`/updates/<id>`, Greek `/el/updates/<id>`) with its own link preview, and a Share button on its card. `design/share.ts` draws the previews and an Instagram story.
-**Built on 2026-12-22, not online yet:** the guess. After opening their match, a friend guesses who has them. It needs migration `20261223000007_guesses.sql`, which only adds things and goes in before the deploy. Its news entry is dated 2026-12-23. If it goes online another day, change that id and draw its pictures again.
+**Built on 2026-12-22, not online yet:** the guess. After opening their match, a friend guesses who has them. It needs migration `20261223000007_guesses.sql`, which only adds things and goes in before the deploy. Its news entry is `who-has-you`.
 **The real draw has happened** (the owner confirmed it on 2026-12-19). The matches are real: never clear or redraw them unless the owner asks.
 The public Google client ID and Turnstile site key are in `web/config.ts`.
 To update the site, see "Updating the site" below.
@@ -72,7 +72,7 @@ Approved with the plan: Supabase (login and database), Cloudflare (domain and ho
 5. Ask for secrets through the private secret form, never in chat. Never commit them.
 6. Ask before deploying, emailing real people, or deleting data.
 7. Run subagents at high reasoning or lower. Tell each one this computer has only 4 GB of RAM: run one heavy thing at a time (tests, browser, database) and stop it when done.
-8. After a change friends will notice, add an entry to `web/news.ts`, draw its pictures with `design/share.ts`, check that its share link shows the right preview, and ask the owner before emailing it. Admin-only changes are never news.
+8. After a change friends will notice, add an entry to `web/news.ts` with a short name as its `id` and no date, draw its pictures with `design/share.ts`, check that its share link shows the right preview, and ask the owner before emailing it. Admin-only changes are never news.
 9. Never add `Co-Authored-By: Claude` or "Generated with Claude Code" to commits or pull requests, and tell subagents the same. README.md credits Claude instead. The history was rewritten on 2026-12-17 to remove those lines.
 
 Checks: `npm run check` for types, `npm test` for tests. Node runs the TypeScript directly.
@@ -88,9 +88,9 @@ Server code must stay under 10 ms of computing time per request, which is Cloudf
 Pushing to GitHub does not change the live site. Only a deploy does.
 
 1. Change the code, run the checks, show the owner, and wait for their yes.
-2. Commit and push to GitHub.
+2. If there is a new entry in `web/news.ts`, run `node scripts/date-news.ts` on the day it goes online. Commit and push to GitHub.
 3. If there are new migrations, apply them before deploying. Members and matches are real, so a migration must keep them.
-4. `npm run build`, then `npx wrangler deploy`. Then check the live site.
+4. `npm run build`, then `npx wrangler deploy`, which builds once more and stops if an update has no date. Then check the live site.
 
 A deploy replaces the pages and the server code. It does not touch the database or the Worker secrets.
 

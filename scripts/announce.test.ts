@@ -9,6 +9,7 @@ import { news } from '../web/news.ts'
 import { announce } from './announce.ts'
 
 const entry = news[0]!
+beforeEach(() => void (entry.date = '2026-01-02'))
 const site = new URL(env.SITE)
 const members = [
   { id: '1', email: 'ada@example.com', name: 'Ada', language: 'en' },
@@ -72,6 +73,12 @@ test('--send sends one batch with a key from the entry, so a second run emails n
   assert.doesNotMatch(said, /@|re_test/)
   await run(['--send'], 're_test')
   assert.equal(resend.sent.length, 3)
+})
+
+test('an update that is not online yet is never emailed', async () => {
+  delete entry.date
+  await assert.rejects(run(['--send'], 're_test'), /not online yet/)
+  assert.equal(calls, 0)
 })
 
 test('the script refuses to send without a key, and a failed send says so', async () => {
