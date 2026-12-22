@@ -34,20 +34,20 @@ const run = (args: string[], key?: string) => {
 }
 const links = (html: string) => [...html.matchAll(/href="([^"]*)"/g)].map(([, link]) => link)
 
-test('the news email is in the person’s language, shows the new animals and opens the site without a #', () => {
+test('the news email is in the person’s language, shows its animals and opens the site without a #', () => {
   const english = newsMessage({ email: 'ada@example.com', name: 'Ada <b>', language: 'en' }, entry, site)
   const greek = newsMessage({ email: 'bob@example.com', name: 'Bob', language: 'el' }, entry, site)
-  assert.equal(english.subject, 'Three new friends')
-  assert.equal(greek.subject, 'Τρία νέα ζωάκια')
+  assert.equal(english.subject, entry.en.title)
+  assert.equal(greek.subject, entry.el.title)
   assert.match(english.html, /<html lang="en">/)
   assert.match(greek.html, /<html lang="el">/)
-  assert.ok(english.html.includes('Hi Ada &#60;b&#62;! A fox'))
+  assert.ok(english.html.includes(`Hi Ada &#60;b&#62;! ${entry.en.text}`))
   assert.doesNotMatch(greek.html + greek.text, /Bob/)
   for (const email of [english, greek]) {
     assert.equal(email.from, 'Secret Santa <hello@santa.example>')
     assert.deepEqual(links(email.html), ['https://santa.example/'])
     assert.ok(email.text.includes(': https://santa.example/\n'))
-    for (const animal of ['fox', 'owl', 'bunny']) assert.ok(email.html.includes(`src="https://santa.example/email/${animal}-excited.gif"`))
+    for (const animal of entry.animals) assert.ok(email.html.includes(`src="https://santa.example/email/${animal}-excited.gif"`))
   }
 })
 
@@ -55,7 +55,7 @@ test('without --send the script writes a preview per language and sends nothing'
   const said = await run([join(folder, 'previews')], 're_test')
   assert.equal(calls, 0)
   assert.deepEqual(readdirSync(join(folder, 'previews')).sort(), ['announce-el.html', 'announce-en.html'])
-  assert.match(readFileSync(join(folder, 'previews', 'announce-el.html'), 'utf8'), /Τρία νέα ζωάκια/)
+  assert.ok(readFileSync(join(folder, 'previews', 'announce-el.html'), 'utf8').includes(entry.el.title))
   assert.match(said, /^Nothing sent\. 3 would get/)
   assert.doesNotMatch(said, /@|re_test/)
 })
@@ -65,9 +65,9 @@ test('--send sends one batch with a key from the entry, so a second run emails n
   assert.equal(calls, 1)
   assert.deepEqual([...resend.keys], [`news-${entry.id}`])
   assert.deepEqual(resend.sent.map(({ to, subject }) => `${to}: ${subject}`), [
-    'ada@example.com: Three new friends',
-    'bob@example.com: Τρία νέα ζωάκια',
-    'cat@example.com: Three new friends',
+    `ada@example.com: ${entry.en.title}`,
+    `bob@example.com: ${entry.el.title}`,
+    `cat@example.com: ${entry.en.title}`,
   ])
   assert.doesNotMatch(said, /@|re_test/)
   await run(['--send'], 're_test')
