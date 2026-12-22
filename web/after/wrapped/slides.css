@@ -256,6 +256,7 @@
 .w-a .w-bank.w-fit3 { align-content: start; gap: 4px 8px; padding: 2px 12px 10px; } .w-a .w-bank.w-fit3 .w-card { padding: 4px 7px 6px; font-size: 15px; line-height: 1.15; } .w-a .w-bank.w-fit3 .w-card small { font-size: 15px; } .w-a .w-bank.w-fit3 .w-pickable em { margin: -14px -14px 3px 4px; padding: 2px 5px 3px; font-size: 13px; }
 .w-a .w-bank.w-scrolls { --fade: 44px; padding-bottom: var(--fade); scroll-snap-type: y mandatory; scroll-padding-top: 2px; mask-image: linear-gradient(#000 calc(100% - var(--fade)), transparent); } .w-a .w-bank.w-scrolls li { scroll-snap-align: start; }
 .w-a .w-bank.w-scrolls.w-moved { mask-image: linear-gradient(transparent, #000 20px, #000 calc(100% - var(--fade)), transparent); }
+.w-a .w-bank.w-voted { padding-top: 14px; scroll-padding-top: 14px; } /* room for a count on a gift in the top row */
 
 /* The thank-you: they cheer as the hearts reach them. */
 .w-a.w-s-thanks { --at: calc(var(--start) + var(--quick)); }
@@ -382,7 +383,7 @@
   .w-s-animals .w-land > .w-hill { height: round(calc(var(--front) + var(--row) + var(--spare) * .64 + 10px), 1px); } .w-s-animals .w-land > .w-hill + .w-hill { height: round(calc(var(--front) + var(--spare) * .32 + 10px), 1px); }
   @container land (min-height: 374px) { .w-a.w-s-animals .w-land > * { --T: 2; --front: 124px; --row: 125px; } }
   @container land (min-height: 440px) { .w-a.w-s-animals .w-land > * { --M: 3; --front: 168px; --row: 130px; } }
-  @container land (min-height: 392px) and (min-width: 350px) { .w-a.w-s-animals .w-T .w-tag { font-size: 15px; padding: 1px 7px 2px; letter-spacing: 0; } }
+  @container land (min-height: 392px) and (min-width: 380px) { .w-a.w-s-animals .w-T .w-tag { font-size: 15px; padding: 1px 7px 2px; letter-spacing: 0; } }
 
   .w-a:is(.w-s-arrival, .w-s-opening, .w-s-thanks) .w-land > * { --L: 4; }
   @container land (min-height: 340px) and (min-width: 350px) { .w-a.w-s-arrival .w-land > * { --L: 5; } }
@@ -465,10 +466,12 @@
 
 /* What the real stories need beyond the demo's one made-up group. */
 /* A word in a title wider than its line, such as a long name, is made smaller by motion.ts (--fit) rather than broken. */
-.w-fit { font-size: calc(1em * var(--fit, 1)); }
+.w-fit { display: block; font-size: calc(1em * var(--fit, 1)); } /* its own block, so its lines are as tall as its letters */
 .w-word { display: inline-block; white-space: nowrap; }
 .w-card small { overflow-wrap: anywhere; }
 .w-bubble p { white-space: pre-line; }
+/* The longest notes on the shortest phones: smaller, so the note stays above the one who wrote it. */
+@media (max-height: 600px) and (max-width: 379px) { .w-bubble.w-lots { font-size: 14px; line-height: 1.25; padding: 6px 12px 8px; } }
 .w-sign b { color: var(--ink); }
 /* From 9 people on, the crowds stand a whole pixel size smaller, so two rows of six stay clear of each other. */
 .w-a.w-s-cover.w-many { --S: 2; } .w-a.w-s-ending.w-many { --M: 2; --S: 2; }

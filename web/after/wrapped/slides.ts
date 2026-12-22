@@ -3,6 +3,7 @@
 // and afterwards only the animals blink and the snow falls. An animal with `w-cheer` cheers once, in the moment, and then blinks again.
 import type { Html } from '../../ui.ts'
 import type { Kit } from '../kit.ts'
+import type { Step } from './motion.ts'
 import * as art from './art.ts'
 import { giftList, type Crowd, type Figure, type Person, type Slide, type Stat, type Story } from './story.ts'
 import { words, type Language } from './words.ts'
@@ -51,11 +52,12 @@ export function views(kit: Kit, lang: Language, current: () => Story, ballot: Ba
   const you = me()
 
   /** Everyone together, in two rows. Someone who left is a snowman, and a crowd too big to show whole has a sign saying how many more there are. */
-  const people = ({ placed, hidden }: Crowd, front: Partial<Actor>, back: Partial<Actor>, mine: Partial<Actor>) =>
-    html`${placed.map(({ who, x, y, px, py, back: behind }) => {
+  const people = ({ placed, hidden, sign: more }: Crowd, front: Partial<Actor>, back: Partial<Actor>, mine: Partial<Actor>) =>
+    // The back row first, so the front row stands in front of it.
+    html`${[...placed].sort((a, b) => Number(b.back) - Number(a.back)).map(({ who, x, y, px, py, back: behind }) => {
       const isYou = who?.id === you?.id
       return actor(who, { x, y, pc: [px, py], ...(behind ? back : front), ...(isYou ? mine : {}), you: isYou })
-    })}${hidden > 0 && sign(w.more(hidden), 92, 37, 'w-little w-more', 94)}`
+    })}${more && sign(w.more(hidden), more.x, placed.find((p) => p.back)!.y, 'w-little w-more', more.px)}`
 
   /* Cover: everyone is there. The moment: your animal jumps. */
   const cover = ({ total, crowd }: Extract<Slide, { kind: 'cover' }>): View => ({
@@ -220,4 +222,22 @@ export function views(kit: Kit, lang: Language, current: () => Story, ballot: Ba
 export const statWords = (lang: Language, stat: Stat): [string, string] => {
   const w = words[lang]
   return stat.kind === 'arrival' ? w.stat.arrival(stat.rank) : stat.kind === 'opening' ? w.stat.opening(w.time(stat.seconds)) : w.stat.kind(stat.animal, stat.count)
+}
+
+/** Each step, in order. The three steps of two people who had each other fill one mark, like the guess slide they replace. */
+export function stepsOf(slides: Slide[], v: ReturnType<typeof views>): Step[] {
+  return slides.flatMap((slide, mark): Step[] => {
+    const step = (view: () => View): Step => ({ mark, kind: slide.kind, view })
+    switch (slide.kind) {
+      case 'cover': return [step(() => v.cover(slide))]
+      case 'arrival': return [step(() => v.arrival(slide))]
+      case 'opening': return [step(() => v.opening(slide))]
+      case 'animals': return [step(() => v.animals(slide))]
+      case 'guesses': return slide.each ? [step(() => v.guesses(slide)), step(() => v.wait(slide)), step(() => v.eachOther(slide))] : [step(() => v.guesses(slide))]
+      case 'gifts': return [step(() => v.gifts())]
+      case 'thanks': return [step(() => v.thanks(slide))]
+      case 'ending': return [step(() => v.ending(slide))]
+      case 'share': return [step(() => v.share())]
+    }
+  })
 }

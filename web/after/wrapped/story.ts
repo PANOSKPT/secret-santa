@@ -31,7 +31,7 @@ export type Story = {
 export type Figure = Person | null
 export type Placed = { who: Figure; x: number; y: number; px: number; py: number; back: boolean }
 /** Everyone together. Rows that would not fit show some of them, and `hidden` says how many more there are. */
-export type Crowd = { placed: Placed[]; hidden: number; many: boolean }
+export type Crowd = { placed: Placed[]; hidden: number; many: boolean; sign: { x: number; px: number } | null }
 export type Stat = { kind: 'arrival'; rank: number } | { kind: 'opening'; seconds: number } | { kind: 'animal'; animal: Animal; count: number }
 
 export type Slide =
@@ -124,36 +124,40 @@ const ROWS: Record<'cover' | 'ending', { front: Row; back: Row }> = {
   ending: { front: { y: 0, py: 0, center: 50.5, step: 25, pcenter: 50, pstep: 20 }, back: { y: 28, py: 32, center: 50, step: 22, pcenter: 50.05, pstep: 12.7 } },
 }
 
-/** Spread evenly around a middle, closer together when there are more, and never nearer the edge than 8%. */
-function spread(n: number, center: number, step: number, i: number) {
-  const room = 2 * Math.min(center - 8, 92 - center)
+/** Spread evenly around a middle, closer together when there are more, and never nearer the edge than 8%, or than `end` on the right. */
+function spread(n: number, center: number, step: number, i: number, end = 92) {
+  const room = 2 * Math.min(center - 8, end - center)
   const gap = n < 2 ? 0 : Math.min(step, room / (n - 1))
   return Math.round((center + (i - (n - 1) / 2) * gap) * 10) / 10
 }
 
-/** Everyone in two rows, you in the middle of the front one. A friend who left is a snowman. */
+/** Everyone in two rows, you in the middle of the front one. A friend who left is a snowman.
+    A crowd too big to show whole keeps the last place of the back row for a sign that says how many more there are. */
 export function crowd(me: Person, others: Figure[], scene: 'cover' | 'ending'): Crowd {
   let shown = others
-  const hidden = Math.max(0, others.length + 1 - CROWD_MOST)
-  if (hidden) {
-    // A snowman stays in the picture, so someone who left is still seen to have been there.
+  const many = others.length + 1 > CROWD_MOST
+  if (many) {
+    // Friends still here come first, but a snowman stays in the picture, so someone who left is still seen to have been there.
     const people = others.filter(Boolean)
-    shown = people.length < others.length ? [...people.slice(0, CROWD_MOST - 2), null] : people.slice(0, CROWD_MOST - 1)
+    const gone = others.filter((who) => !who)
+    const room = CROWD_MOST - 2
+    shown = [...people.slice(0, gone.length ? room - 1 : room), ...gone].slice(0, room)
   }
+  const hidden = others.length - shown.length
   const n = shown.length + 1
   const front = Math.ceil(n / 2)
+  const behind = n - front + Number(many)
   const you = Math.floor((front - 1) / 2)
   const order: Figure[] = [...shown]
   order.splice(you, 0, me)
   const { front: f, back: b } = ROWS[scene]
-  const placed = order.map((who, i) => {
-    const back = i >= front
-    const row = back ? b : f
-    const at = back ? i - front : i
-    const count = back ? n - front : front
-    return { who, back, x: spread(count, row.center, row.step, at), y: row.y, px: spread(count, row.pcenter, row.pstep, at), py: row.py }
-  })
-  return { placed, hidden, many: n >= CROWD_SMALL }
+  // On a phone the sign stands at the right end, as wide as an animal, so that row keeps left of it. A wide window has room for it as one more place.
+  const back = (i: number) =>
+    many ? { x: spread(behind - 1, 39, b.step, i, 70), px: spread(behind, b.pcenter, b.pstep, i, 90) } : { x: spread(behind, b.center, b.step, i), px: spread(behind, b.pcenter, b.pstep, i) }
+  const placed = order.map((who, i) => i >= front
+    ? { who, back: true, ...back(i - front), y: b.y, py: b.py }
+    : { who, back: false, x: spread(front, f.center, f.step, i), px: spread(front, f.pcenter, f.pstep, i), y: f.y, py: f.py })
+  return { placed, hidden, many: n >= CROWD_SMALL, sign: many ? { x: 90, px: back(behind - 1).px } : null }
 }
 
 /** The gifts to vote on, in the server's order, with the counts once you have voted. */

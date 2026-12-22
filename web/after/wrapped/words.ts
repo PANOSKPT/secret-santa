@@ -7,6 +7,8 @@ export type Language = 'en' | 'el'
 export type Duration = { n: number; long: string; short: string; unit: string }
 
 const list = (names: string[], and: string) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} ${and} ${names.at(-1)}`)
+/** Up to two others of your kind are named in the title, if their names are short enough to keep it to two lines. Otherwise it says how many. */
+const named = (others: string[], count: number) => count <= 3 && others.length === count - 1 && others.join('').length <= 16
 
 const kinds = {
   en: {
@@ -51,7 +53,7 @@ const en = {
 
   count: (animal: Animal, n: number) => `${n} ${kinds.en[animal][n === 1 ? 0 : 1]}`,
   kindTail: (others: string[], count: number) =>
-    count === 1 ? 'in the snow: just you' : others.length === count - 1 ? `in the snow: ${list(['you', ...others], 'and')}` : `in the snow: you and ${count - 1} more`,
+    count === 1 ? 'in the snow: just you' : named(others, count) ? `in the snow: ${list(['you', ...others], 'and')}` : count === 2 ? 'in the snow: you and one more' : `in the snow: you and ${count - 1} more`,
   others: { ones: 'And one of everyone else.', mixed: 'And all the others.', none: 'No other animal in the snow.' },
 
   santaWas: 'Your Santa was', guessed: (name: string) => `You guessed ${name}`, guessedRight: 'You guessed right!',
@@ -107,7 +109,7 @@ const el: typeof en = {
 
   count: (animal: Animal, n: number) => `${n} ${kinds.el[animal][n === 1 ? 0 : 1]}`,
   kindTail: (others: string[], count: number) =>
-    count === 1 ? 'στο χιόνι: μόνο εσύ' : others.length === count - 1 ? `στο χιόνι: ${list(['εσύ', ...others], 'και')}` : `στο χιόνι: εσύ και άλλα ${count - 1} άτομα`,
+    count === 1 ? 'στο χιόνι: μόνο εσύ' : named(others, count) ? `στο χιόνι: ${list(['εσύ', ...others], 'και')}` : count === 2 ? 'στο χιόνι: εσύ κι ένα ακόμα άτομο' : `στο χιόνι: εσύ και άλλα ${count - 1} άτομα`,
   others: { ones: 'Κι από ένα όλα τα άλλα ζωάκια.', mixed: 'Και όλα τα άλλα ζωάκια.', none: 'Κανένα άλλο ζωάκι στο χιόνι.' },
 
   santaWas: 'Το χαρτάκι σου το είχε', guessed: (name: string) => `Μάντεψες: ${name}`, guessedRight: 'Σωστή μαντεψιά!',

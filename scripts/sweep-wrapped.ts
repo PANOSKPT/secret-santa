@@ -1,0 +1,197 @@
+// Checks by code that no animal, tree, sign or label covers a text or another label, and nothing leaves the screen, on every slide of the
+// real story, from design/part-two/sweep.mjs. It walks the made-up stories of the try file (scripts/try-wrapped.ts) with motion turned off,
+// and compares the drawn pixels, not the boxes around them. The window is the whole story here: there is no prototype bar.
+// BROWSER=... node scripts/sweep-wrapped.ts <try.html> [cases, comma separated] [phone|pc|<widths>:<from-to-step>] [en,el]
+// It ends with an error when it finds something.
+import { mkdirSync, rmSync } from 'node:fs'
+import { setTimeout as sleep } from 'node:timers/promises'
+import { dirname, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import puppeteer from 'puppeteer-core'
+
+const [file, cases = 'normal,each,left,three,twelve,thirty,long,same', where = 'phone', languages = 'en,el'] = process.argv.slice(2)
+if (!file) throw new Error('Say which try file: node scripts/sweep-wrapped.ts <try.html>')
+const ranges: Record<string, string> = { phone: '320,360,390,412,430:560-900-20', pc: '1000,1120,1280,1366,1440,1920:600-900-50' }
+const [widths, range] = (ranges[where] ?? where).split(':') as [string, string]
+const [from, to, step] = range.split('-').map(Number) as [number, number, number]
+const sizes = widths.split(',').flatMap((w) => Array.from({ length: Math.floor((to - from) / step) + 1 }, (_, i) => [Number(w), from + i * step] as [number, number]))
+if (!sizes.length || sizes.flat().some(Number.isNaN)) throw new Error('sizes are written like phone, pc, or 320,390:560-900-20')
+
+// One browser at a time on this computer.
+const lock = '/tmp/santa-browser-lock'
+for (;;) {
+  try {
+    mkdirSync(lock)
+    break
+  } catch {
+    await sleep(500)
+  }
+}
+process.on('exit', () => rmSync(lock, { recursive: true, force: true }))
+for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => process.exit(1))
+const browser = await puppeteer.launch({ executablePath: process.env.BROWSER, headless: 'shell', args: ['--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage', '--allow-file-access-from-files'] })
+const page = await browser.newPage()
+await page.setViewport({ width: 2000, height: 1000 })
+await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }])
+// The frame's page is a file too, so the checks can read inside it.
+await page.goto(pathToFileURL(dirname(resolve(file))).href)
+
+type Found = [what: string, w: number, h: number, pixels: number, step: string]
+
+/** Runs in a page that holds the try file in a frame, so one load is enough for every size of a story. */
+async function check(url: string, sizes: [number, number][]) {
+  document.body.innerHTML = ''
+  const frame = document.createElement('iframe')
+  frame.style.cssText = 'position:fixed;left:0;top:0;border:0;width:390px;height:844px'
+  frame.src = url
+  document.body.append(frame)
+  await new Promise((done) => { frame.onload = done })
+  const win = frame.contentWindow as Window & typeof globalThis
+  const doc = frame.contentDocument!
+  await doc.fonts.ready
+  const paint = () => new Promise((done) => win.requestAnimationFrame(() => win.requestAnimationFrame(done)))
+  for (let i = 0; i < 50 && !doc.querySelector('.w-story'); i++) await paint()
+  const pictures: Record<string, { width: number; height: number; data: Uint8ClampedArray }> = ((window as any).pictures ??= {})
+  /** Which pixels of a drawing are really drawn, in screen pixels from its own corner. */
+  async function drawn(el: Element) {
+    const css = win.getComputedStyle(el)
+    const src = css.backgroundImage.match(/url\("(.+)"\)/)?.[1]
+    const box = el.getBoundingClientRect()
+    if (!src) return () => true
+    if (!pictures[src]) {
+      const image = new Image()
+      image.src = src
+      await image.decode()
+      const canvas = Object.assign(document.createElement('canvas'), { width: image.naturalWidth, height: image.naturalHeight })
+      const pen = canvas.getContext('2d')!
+      pen.drawImage(image, 0, 0)
+      pictures[src] = { width: image.naturalWidth, height: image.naturalHeight, data: pen.getImageData(0, 0, image.naturalWidth, image.naturalHeight).data }
+    }
+    const { width, height, data } = pictures[src]!
+    const wide = parseFloat(css.backgroundSize)
+    const k = width / wide
+    const [left, top] = [parseFloat(css.backgroundPositionX), parseFloat(css.backgroundPositionY)]
+    if (Number.isNaN(wide) || (css.backgroundPositionX.includes('%') && left)) throw new Error(`cannot read ${el.className}: ${css.backgroundSize} ${css.backgroundPosition}`)
+    return (x: number, y: number) => {
+      const u = Math.floor((x - box.left - left) * k)
+      const v = Math.floor((y - box.top - top) * k)
+      return u >= 0 && v >= 0 && u < width && v < height && data[(v * width + u) * 4 + 3]! > 0
+    }
+  }
+  const seen = (el: Element) => el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && !el.closest('.w-room, .w-most')
+  type Box = { el: Element; what: string; left: number; right: number; top: number; bottom: number }
+  const found: Found[] = []
+  const walked: string[] = []
+  // The story's own errors, not those of the folder page around it.
+  win.addEventListener('error', (e) => found.push([`PAGE ERROR ${e.message}`, 0, 0, 0, 'load']))
+
+  async function sweep(name: string) {
+    walked.push(name)
+    for (const [w, h] of sizes) {
+      Object.assign(frame.style, { width: `${w}px`, height: `${h}px` })
+      await paint()
+      const storyBox = doc.querySelector('.w-story')!.getBoundingClientRect()
+      if (Math.abs(storyBox.height - h) > 1) throw new Error(`the story is ${storyBox.height} high, not ${h}`)
+      const slide = doc.querySelector('.w-story .w-looks .w-slide')!
+      const texts: Box[] = []
+      const walk = doc.createTreeWalker(slide, NodeFilter.SHOW_TEXT)
+      while (walk.nextNode()) {
+        const node = walk.currentNode as Text
+        const holder = node.parentElement!
+        if (!node.data.trim() || !seen(holder)) continue
+        const range = doc.createRange()
+        range.selectNodeContents(node)
+        // The letters themselves: a line's box has air above and below.
+        const roll = holder.closest('.w-roll')?.getBoundingClientRect() // the clock's other digits are rolled out of sight
+        for (const r of range.getClientRects()) {
+          if (roll && (r.bottom <= roll.top + 1 || r.top >= roll.bottom - 1)) continue
+          texts.push({ el: holder, what: node.data.trim(), left: r.left, right: r.right, top: r.top + r.height * 0.2, bottom: r.bottom - r.height * 0.18 })
+        }
+      }
+      const labels: Box[] = [...slide.querySelectorAll(':is(.w-tag, .w-sign > b, .w-from, .w-bubble, .w-card, .w-pickable em)')].filter(seen).map((el) => {
+        const r = el.getBoundingClientRect()
+        return { el, what: (el.querySelector('.w-roll') ? 'the clock' : el.textContent!.trim()).slice(0, 24), left: r.left, right: r.right, top: r.top, bottom: r.bottom }
+      })
+      const cross = (a: Omit<Box, 'el' | 'what'>, b: Omit<Box, 'el' | 'what'>) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1
+      const say = (what: string, pixels = 0) => found.push([what, w, h, pixels, name])
+      for (const a of labels) {
+        if (a.left < -0.5 || a.right > w + 0.5) say(`"${a.what}" leaves the screen`)
+        for (const b of labels) if (a.el !== b.el && a.what <= b.what && !a.el.contains(b.el) && !b.el.contains(a.el) && !a.el.closest('.w-bank') && cross(a, b)) say(`label "${a.what}" on label "${b.what}"`)
+        for (const t of texts) if (!a.el.contains(t.el) && !(a.el.matches('.w-card') && t.el.closest('em')) && cross(a, t)) say(`label "${a.what}" on text "${t.what.slice(0, 30)}"`)
+      }
+      for (const t of texts) if (t.left < -0.5 || t.right > w + 0.5) say(`text "${t.what.slice(0, 30)}" leaves the screen`)
+      // The picture to share and its two buttons stand clear of the snow.
+      const floor = slide.querySelector(':scope > .w-floor')!
+      const snow = floor.getBoundingClientRect().top + parseFloat(win.getComputedStyle(floor, '::before').top) // the top of its line
+      const poster = slide.querySelector('.w-sharing .w-frame')
+      if (poster && poster.getBoundingClientRect().height < 170) say('the picture to share is too small to see')
+      for (const [what, el] of [['the picture to share', '.w-frame'], ['the share buttons', '.w-two']]) {
+        const sunk = (slide.querySelector(`.w-sharing ${el}`)?.getBoundingClientRect().bottom ?? 0) - snow
+        if (sunk > 1) say(`${what} in the snow`, Math.round(sunk))
+      }
+      for (const art of slide.querySelectorAll(':is(.sprite, .prop, .px)')) {
+        if (!seen(art) || art.closest('.w-burst, .w-clap, .w-star, .w-finder, .w-flash, .w-peek')) continue
+        const box = art.getBoundingClientRect()
+        if (!box.width) continue
+        const isDrawn = await drawn(art)
+        const className = typeof art.className === 'string' ? art.className : (art.className as SVGAnimatedString).baseVal
+        const who = className.split(' ').filter((c) => !['sprite', 'idle', 'still', 'late', 'later', 'w-cheer', 'px'].includes(c)).join('.') || art.parentElement!.className
+        for (const it of [...labels, ...texts]) {
+          if (it.el.contains(art) || !cross(box, it)) continue
+          let pixels = 0
+          let spot: [number, number] | undefined
+          for (let y = Math.max(box.top, it.top) + 0.5; y < Math.min(box.bottom, it.bottom); y++) for (let x = Math.max(box.left, it.left) + 0.5; x < Math.min(box.right, it.right); x++) {
+            if (isDrawn(x, y)) {
+              pixels++
+              spot ??= [x, y]
+            }
+          }
+          if (pixels < 12) continue
+          // A label may stand in front of an animal's own body. An animal in front of a label, or anything on the words above, is wrong.
+          const layers = doc.elementsFromPoint(...spot!)
+          const inFront = layers.findIndex((el) => el === it.el || it.el.contains(el))
+          const artAt = layers.findIndex((el) => el === art || art.contains(el))
+          const words = !it.el.closest('.w-tag, .w-sign, .w-from, .w-bubble, .w-card')
+          const own = it.el.closest('.w-actor') && it.el.closest('.w-actor') === art.closest('.w-actor')
+          const front = inFront >= 0 && (artAt < 0 || inFront < artAt)
+          say(`${who} ${words ? 'touches the words' : front ? (own ? 'behind its own label' : 'behind the label') : 'COVERS the label'} "${it.what.slice(0, 30)}"`, pixels)
+        }
+      }
+    }
+  }
+
+  // Every step of the story, and the gifts once more after a vote.
+  for (let n = 0; n < 60; n++) {
+    const looks = doc.querySelector('.w-story .w-looks')!
+    const name = `${n}:${[...looks.classList].find((c) => c.startsWith('w-s-'))!.slice(4)}${looks.classList.contains('w-each') ? '-each' : ''}`
+    await sweep(name)
+    if (name.endsWith('gifts')) {
+      doc.querySelector<HTMLElement>('[data-vote]')!.click()
+      for (let i = 0; i < 50 && !doc.querySelector('.w-bank.w-voted'); i++) await paint()
+      await sweep(`${name}-voted`)
+    }
+    if (name.endsWith('share')) break
+    win.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'ArrowRight' }))
+    await paint()
+  }
+  return { found, walked }
+}
+
+let bad = 0
+const url = pathToFileURL(resolve(file)).href
+for (const which of cases.split(',')) for (const language of languages.split(',')) {
+  const { found, walked } = (await page.evaluate(check, `${url}#${which}.${language}`, sizes)) as { found: Found[]; walked: string[] }
+  console.log(`${which}.${language}: ${walked.join(' ')}`)
+  for (const [what, all] of Map.groupBy(found, ([what, , , , step]) => `${step} ${what}`)) {
+    bad++
+    const at = Map.groupBy(all, ([, w]) => w)
+    const most = Math.max(...all.map((f) => f[3]))
+    console.log(`${which}.${language} ${what}${most ? ` (up to ${most} px)` : ''} | ${[...at].map(([w, list]) => {
+      const hs = [...new Set(list.map(([, , h]) => h))]
+      return `${w}: ${hs.length > 3 ? `${hs[0]}..${hs.at(-1)} (${hs.length})` : hs.join()}`
+    }).join('; ')}`)
+  }
+}
+await browser.close()
+console.log(bad ? `${bad} problems` : `clean: ${cases} in ${languages} at ${sizes.length} sizes`)
+process.exitCode = bad ? 1 : 0
