@@ -258,11 +258,19 @@
    then the animals stop looking over, then the cards and the gaps get smaller. Only if even that is too tall does the list scroll: a row at a time, with the cards fading out
    at the bottom into a strip as tall as the fade, so there is plainly more and the last row still comes clear of it. */
 .w-a .w-bank.w-fit1 .w-card small { display: inline; margin: 0; } .w-a .w-bank.w-fit1 .w-card > span { display: inline; } .w-a .w-bank.w-fit1 .w-card small::after { content: ':'; }
+/* The colon hangs after the name's last letter and takes no room of its own, so a name that just fits its line keeps it; the space after it is wider by as much. */
+.w-a .w-bank.w-fit1 .w-card small::after { position: absolute; } .w-a .w-bank.w-fit1 .w-card { word-spacing: .26em; } .w-a .w-bank.w-fit1 .w-card > * { word-spacing: normal; }
 .w-a .w-bank.w-fit2 .w-peek { display: none; }
 .w-a .w-bank.w-fit3 { align-content: start; gap: 4px 8px; padding: 2px 12px 10px; } .w-a .w-bank.w-fit3 .w-card { padding: 4px 7px 6px; font-size: 15px; line-height: 1.15; } .w-a .w-bank.w-fit3 .w-card small { font-size: 15px; } .w-a .w-bank.w-fit3 .w-pickable em { margin: -14px -14px 3px 4px; padding: 2px 5px 3px; font-size: 13px; }
 .w-a .w-bank.w-scrolls { --fade: 44px; padding-bottom: var(--fade); scroll-snap-type: y mandatory; scroll-padding-top: 2px; mask-image: linear-gradient(#000 calc(100% - var(--fade)), transparent); } .w-a .w-bank.w-scrolls li { scroll-snap-align: start; }
 .w-a .w-bank.w-scrolls.w-moved { mask-image: linear-gradient(transparent, #000 20px, #000 calc(100% - var(--fade)), transparent); }
-.w-a .w-bank.w-voted { padding-top: 14px; scroll-padding-top: 14px; } /* room for a count on a gift in the top row */
+.w-a .w-bank, .w-a .w-bank.w-fit3 { padding-top: 14px; scroll-padding-top: 14px; } /* room for a count on a gift in the top row, kept from before the vote so nothing moves */
+/* Without the animals (from .w-fit2 on) the stamp sits on the card's top corner, over a strip the card keeps for it from before the vote:
+   the name has the whole first line, so it breaks only when it is wider than the card, its colon stays with it, and nothing moves when the counts land. */
+.w-a .w-bank.w-fit2 .w-card { position: relative; } .w-a .w-bank.w-fit2 .w-card::before { content: ""; display: block; height: var(--strip, 10px); }
+.w-a .w-bank.w-fit2 .w-pickable em, .w-a .w-bank.w-fit3 .w-pickable em { position: absolute; float: none; margin: 0; top: -12px; right: -9px; }
+.w-a .w-bank.w-fit2:not(.w-fit3) .w-pickable em { padding: 2px 6px 3px; font-size: 14px; } .w-a .w-bank.w-fit2 { --strip: 9px; } .w-a .w-bank.w-fit3 { --strip: 12px; }
+.w-held-line { display: grid; } .w-held-line > * { grid-area: 1 / 1; } .w-held-line > [aria-hidden] { visibility: hidden; }
 
 /* The thank-you: they cheer as the hearts reach them. */
 .w-a.w-s-thanks { --at: calc(var(--start) + var(--quick)); }
@@ -357,8 +365,11 @@
   .w-surprise, .w-cap { --s: 6; } .w-a.w-s-guesses h1 { font-size: 132px; } .w-a.w-s-guesses.w-gone-santa h1 { font-size: 84px; } .w-surprise .w-out { height: 560px; }
   .w-a.w-s-gifts h1 { font-size: 72px; } :lang(el) .w-a.w-s-animals h1 .w-big { margin-bottom: 26px; }
   .w-bank { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 24px; align-content: center; } .w-a.w-s-gifts { --ps: 3; } .w-card { font-size: 20px; padding: 12px 16px 16px; } .w-card small { font-size: 18px; } .w-pickable em { font-size: 24px; }
+  /* With the animals the counts stand low on their heads, so the list needs no room above; without them the counts stay big, over a taller strip. */
+  .w-a .w-bank:not(.w-fit2) { padding-top: 8px; } @media (max-height: 676px) { .w-a .w-bank:not(.w-fit2) { padding-top: 2px; } } .w-a .w-bank.w-fit2:not(.w-fit3) { --strip: 16px; } .w-a .w-bank.w-fit2:not(.w-fit3) .w-pickable em { top: -16px; padding: 3px 8px 4px; font-size: 18px; }
   .w-bubble { position: absolute; top: 300px; left: var(--gap); margin: 0; font-size: 26px; padding: 22px 28px 26px; max-width: min(600px, 48%); transform-origin: 100% 50%; }
   .w-bubble.w-lots { font-size: 22px; }
+  @media (max-height: 640px) { .w-bubble.w-lots { top: auto; bottom: 92px; font-size: 19px; padding: 16px 22px 18px; } } /* a long note in a short window: smaller, and standing above the buttons */
   .w-bubble i { left: 100%; top: 50%; rotate: -90deg; margin: -14px 0 0 -1px; }
   .w-a.w-s-thanks .w-actor.w-L { left: round(72%, 1px); } .w-a.w-s-thanks .w-present-for { left: round(89%, 1px); }
   .w-sign, .w-sign.w-edge, .w-a .w-clap, .w-a .w-from { left: round(calc(var(--px) * 1%), 1px); right: auto; translate: -50% 0; } .w-sign, .w-sign.w-edge { bottom: calc(var(--py) * 1% - 8px); }
@@ -425,7 +436,7 @@
     .w-a.w-s-guesses :is(.w-lane, .w-dot, .w-from) { --from: var(--ca, var(--cx)); --to: var(--cb); }
     .w-a.w-s-guesses .w-from { left: round(calc(var(--cx) * 1%), 1px); }
     /* The opening's big words stay on one line, and its clock stands low enough for Sofia and her sign to show over it. */
-    .w-a.w-s-opening > .w-slide > .w-say { width: min-content; max-width: none; } .w-a.w-s-opening h1 .w-big { white-space: nowrap; }
+    .w-a.w-s-opening > .w-slide > .w-say { width: min-content; max-width: none; } .w-a.w-s-opening h1 .w-tail { white-space: nowrap; } /* a short time still leaves the line under it whole */ .w-a.w-s-opening h1 .w-big { white-space: nowrap; }
     .w-a.w-s-opening .w-sign.w-clock i { height: 20px; } .w-a.w-s-opening .w-fastest { --S: 3; }
     .w-a.w-s-guesses .w-sign.w-happy { translate: -50% 0; }
     /* A long name keeps the column narrow and gets smaller to fit it, so the scene keeps its room. */

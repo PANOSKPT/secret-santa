@@ -38,6 +38,8 @@ export function views(kit: Kit, lang: Language, current: () => Story, ballot: Ba
     html`<div class="w-say"><h1 tabindex="-1">${lead && html`<span class="w-lead">${lead}</span>`}${title}</h1>${text && html`<p>${sentences(text)}</p>`}${more}</div>`
   /** Lines break between sentences before they break inside one. */
   const sentences = (text: string) => text.replace(/([.!?]) /g, '$1\n').split('\n').map((one, i) => html`${i ? ' ' : ''}<span class="w-sentence">${one}</span>`)
+  /** A line that changes in place: it always keeps the room of the other one too, so nothing under it moves. */
+  const held = (now: string, other: string) => html`<p class="w-held-line"><span>${sentences(now)}</span><span aria-hidden="true">${sentences(other)}</span></p>`
   const big = (text: string) => html`<span class="w-big">${fit(text)}</span>`
   const tail = (text: string) => html`<span class="w-tail">${text}</span>`
   const land = (inner: Html, floor?: Html) => html`<div class="w-land" aria-hidden="true"><i class="w-flurry"></i>${inner}</div><div class="w-floor">${floor}</div>`
@@ -163,7 +165,7 @@ export function views(kit: Kit, lang: Language, current: () => Story, ballot: Ba
     }
     return {
       color: 'lime',
-      inner: html`${say(html`${w.gifts}`, ballot.problem ?? (done ? w.voted : w.vote))}<ul class="w-bank ${done && 'w-voted'}"><i class="w-flurry" aria-hidden="true"></i>${list.map((g, i) => {
+      inner: html`${say(html`${w.gifts}`, '', '', held(ballot.problem ?? (done ? w.voted : w.vote), done ? w.vote : w.voted))}<ul class="w-bank ${done && 'w-voted'}"><i class="w-flurry" aria-hidden="true"></i>${list.map((g, i) => {
         const inner = html`<span class="w-peek">${figure(g.who, done && g.count === top ? 'idle w-cheer' : 'idle', ['', 'late', 'later'][i % 3])}</span><span class="w-card">${stamp(g)}<small>${g.mine ? w.yours : g.who.name}</small> <span>${g.text}</span></span>`
         return html`<li style="--i:${i}">${g.mine ? html`<div class="w-pickable w-mine">${inner}</div>` : html`<button class="w-pickable" data-vote="${g.who.id}" aria-pressed="${String(g.picked)}" ${ballot.busy && html`aria-busy="true"`}>${inner}</button>`}</li>`
       })}</ul><div class="w-floor"></div>`,
