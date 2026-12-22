@@ -155,9 +155,12 @@ test('a friend guesses who has them, changes it, and it is there next time', asy
     await admin.press(name)
     await admin.sees(match)
   }
+  const animation = () => admin.page.$eval('.guess', (button) => getComputedStyle(button).animationName)
   assert.equal(await guess(), 'Who do you think has you? Take a guess')
+  assert.equal(await animation(), 'glow')
   await pick('Lucy')
   assert.equal(await guess(), 'Your guess Lucy Change')
+  assert.equal(await animation(), 'none', 'it glows only until the first guess')
   assert.ok(await admin.page.evaluate(() => document.activeElement!.matches('.guess')), 'focus returns to the guess')
   await pick('Ben')
   assert.equal(await guess(), 'Your guess Ben Change')
