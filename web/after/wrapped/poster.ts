@@ -105,13 +105,9 @@ export async function poster(lang: Language, animal: Animal | null, stats: Stat[
   tile(flakes, 4, 0, 0, 540, 960)
 
   // The words: whose Wrapped, which Christmas, and the numbers.
-  c.fillStyle = INK
-  line(w.poster, `800 30px ${DISPLAY}`, 36, 138, 30)
   const title = lang === 'el' ? 68 : 76
   const titleFont = `800 ${title}px ${DISPLAY}`
   const titleLines = wrap(w.event, titleFont, 468, -0.035 * title, true)
-  titleLines.forEach((text, i) => line(text, titleFont, 36, 176 + i * title * 0.92, title * 0.92, -0.035 * title))
-  const top = 176 + titleLines.length * title * 0.92 + 24
   const gap = 10
   const column = (468 - gap * (stats.length - 1)) / stats.length
   const labelFont = `700 17px ${TEXT}`
@@ -119,7 +115,13 @@ export async function poster(lang: Language, animal: Animal | null, stats: Stat[
     const [big, small] = statWords(lang, stat)
     return { big, lines: wrap(small, labelFont, column - 28) }
   })
-  const height = 4 + 12 + 31 + 5 + Math.max(...cells.map((cell) => cell.lines.length)) * 17 * 1.2 + 13 + 4
+  const height = 4 + 12 + 31 + 5 + Math.max(0, ...cells.map((cell) => cell.lines.length)) * 17 * 1.2 + 13 + 4
+  // The words stand high enough that the top of your animal's hat, at 442, stays 10 clear of the numbers.
+  const lead = Math.max(48, Math.min(138, 432 - height - 24 - titleLines.length * title * 0.92 - 38))
+  c.fillStyle = INK
+  line(w.poster, `800 30px ${DISPLAY}`, 36, lead, 30)
+  titleLines.forEach((text, i) => line(text, titleFont, 36, lead + 38 + i * title * 0.92, title * 0.92, -0.035 * title))
+  const top = lead + 38 + titleLines.length * title * 0.92 + 24
   cells.forEach(({ big, lines }, i) => {
     const left = 36 + i * (column + gap)
     c.fillStyle = INK

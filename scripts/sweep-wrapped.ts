@@ -1,7 +1,7 @@
 // Checks by code that no animal, tree, sign or label covers a text or another label, and nothing leaves the screen, on every slide of the
 // real story, from design/part-two/sweep.mjs. It walks the made-up stories of the try file (scripts/try-wrapped.ts) with motion turned off,
 // and compares the drawn pixels, not the boxes around them. The window is the whole story here: there is no prototype bar.
-// BROWSER=... node scripts/sweep-wrapped.ts <try.html> [cases, comma separated] [phone|pc|<widths>:<from-to-step>] [en,el]
+// BROWSER=... node scripts/sweep-wrapped.ts <try.html> [cases, comma separated] [phone|pc|side|<widths>:<from-to-step>|<w>x<h>,...] [en,el]
 // It ends with an error when it finds something.
 import { mkdirSync, rmSync } from 'node:fs'
 import { setTimeout as sleep } from 'node:timers/promises'
@@ -11,11 +11,17 @@ import puppeteer from 'puppeteer-core'
 
 const [file, cases = 'normal,each,left,three,twelve,thirty,long,same', where = 'phone', languages = 'en,el'] = process.argv.slice(2)
 if (!file) throw new Error('Say which try file: node scripts/sweep-wrapped.ts <try.html>')
-const ranges: Record<string, string> = { phone: '320,360,390,412,430:560-900-20', pc: '1000,1120,1280,1366,1440,1920:600-900-50' }
-const [widths, range] = (ranges[where] ?? where).split(':') as [string, string]
-const [from, to, step] = range.split('-').map(Number) as [number, number, number]
-const sizes = widths.split(',').flatMap((w) => Array.from({ length: Math.floor((to - from) / step) + 1 }, (_, i) => [Number(w), from + i * step] as [number, number]))
-if (!sizes.length || sizes.flat().some(Number.isNaN)) throw new Error('sizes are written like phone, pc, or 320,390:560-900-20')
+// side is a phone held sideways.
+const ranges: Record<string, string> = { phone: '320,360,390,412,430:560-900-20', pc: '1000,1120,1280,1366,1440,1920:600-900-50', side: '568x320,667x375,844x390,932x430' }
+const chosen = ranges[where] ?? where
+const sizes = chosen.includes('x')
+  ? chosen.split(',').map((size) => size.split('x').map(Number) as [number, number])
+  : (() => {
+      const [widths, range = ''] = chosen.split(':') as [string, string?]
+      const [from, to, step] = range.split('-').map(Number) as [number, number, number]
+      return widths.split(',').flatMap((w) => Array.from({ length: Math.floor((to - from) / step) + 1 }, (_, i) => [Number(w), from + i * step] as [number, number]))
+    })()
+if (!sizes.length || sizes.flat().some(Number.isNaN)) throw new Error('sizes are written like phone, pc, side, 320,390:560-900-20 or 844x390,667x375')
 
 // One browser at a time on this computer.
 const lock = '/tmp/santa-browser-lock'
@@ -119,7 +125,16 @@ async function check(url: string, sizes: [number, number][]) {
         for (const b of labels) if (a.el !== b.el && a.what <= b.what && !a.el.contains(b.el) && !b.el.contains(a.el) && !a.el.closest('.w-bank') && cross(a, b)) say(`label "${a.what}" on label "${b.what}"`)
         for (const t of texts) if (!a.el.contains(t.el) && !(a.el.matches('.w-card') && t.el.closest('em')) && cross(a, t)) say(`label "${a.what}" on text "${t.what.slice(0, 30)}"`)
       }
-      for (const t of texts) if (t.left < -0.5 || t.right > w + 0.5) say(`text "${t.what.slice(0, 30)}" leaves the screen`)
+      // The gifts and a long note scroll, so only their sides count.
+      for (const t of texts) if (t.left < -0.5 || t.right > w + 0.5 || (!t.el.closest('.w-bank, .w-bubble') && (t.top < -0.5 || t.bottom > h + 0.5))) say(`text "${t.what.slice(0, 30)}" leaves the screen`)
+      // The buttons to go on, go back and close are whole on the screen, and no words of the slide sit under them.
+      for (const button of doc.querySelectorAll('.w-story :is(.w-steps > button, .w-quit)')) {
+        if (!seen(button)) continue
+        const r = button.getBoundingClientRect()
+        const what = button.getAttribute('aria-label') ?? button.textContent!.trim()
+        if (r.left < -0.5 || r.right > w + 0.5 || r.top < -0.5 || r.bottom > h + 0.5) say(`button "${what}" leaves the screen`)
+        for (const t of texts) if (!t.el.closest('.w-bank, .w-bubble') && cross(r, t)) say(`button "${what}" on text "${t.what.slice(0, 30)}"`)
+      }
       // The picture to share and its two buttons stand clear of the snow.
       const floor = slide.querySelector(':scope > .w-floor')!
       const snow = floor.getBoundingClientRect().top + parseFloat(win.getComputedStyle(floor, '::before').top) // the top of its line

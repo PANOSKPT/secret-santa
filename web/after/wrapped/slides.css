@@ -3,7 +3,7 @@
    The demo had a 44 px prototype bar above the story. Here the story is the whole window, so every window height below is 44 px less than in the demo:
    the same story height gets the same layout. Container queries measure the story itself and are as in the demo. */
 .px { display: block; width: calc(var(--w) * var(--s) * 1px); height: calc(var(--h) * var(--s) * 1px); flex: none; }
-.w-story { --gap: max(20px, 50% - 620px); --s: 2; grid-area: 1 / 1; position: relative; height: 100dvh; min-height: 440px; overflow: clip; isolation: isolate; background: var(--sky); touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.w-story { --gap: max(20px, 50% - 620px); --s: 2; grid-area: 1 / 1; position: relative; height: 100dvh; overflow: clip; isolation: isolate; background: var(--sky); touch-action: pan-y; user-select: none; -webkit-user-select: none; }
 .w-story.w-c-night { color: #fff; }
 .w-story h1 { font-size: clamp(34px, 10.4vw, 44px); line-height: .98; }
 .w-story h1 .w-lead { font-size: 19px; margin-bottom: 4px; }
@@ -232,7 +232,7 @@
 
 /* The gifts: every card in place and still, with everyone looking over the top of theirs */
 .w-a.w-s-gifts h1 { font-size: clamp(36px, 10.6vw, 46px); }
-.w-bank { position: relative; z-index: 1; flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; align-content: space-evenly; padding: 8px var(--gap) 16px; }
+.w-bank { position: relative; z-index: 1; flex: 1; min-height: 0; overflow-y: auto; touch-action: pan-y; /* it scrolls up and down, and a sideways swipe still moves the story */ display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; align-content: space-evenly; padding: 8px var(--gap) 16px; }
 .w-bank li { display: grid; } .w-a .w-bank.w-voted { --at: .15s; } /* the animals with the most votes cheer as the counts land */
 .w-a .w-bank > .w-flurry { z-index: 0; } .w-a .w-bank li { position: relative; z-index: 1; }
 .w-pickable { position: relative; display: flex; flex-direction: column; padding: 0; border: 0; background: none; text-align: left; }
@@ -405,6 +405,8 @@
   @container land (max-height: 270px) { .w-a.w-s-thanks .w-land > * { --S: 2; } }
   @container land (min-height: 266px) { .w-a.w-s-thanks .w-land > * { --L: 5; } }
   @container land (min-height: 316px) and (min-width: 380px) { .w-a.w-s-thanks .w-land > * { --L: 6; } }
+  /* An animal at either end of a crowd keeps its whole drawing on screen: the widest reaches 20 of its pixels either side of its middle. */
+  .w-a:is(.w-s-cover, .w-s-ending) .w-actor:not(.w-tree-at) { left: clamp(calc(var(--s) * 20px + 2px), round(calc(var(--x) * 1%), 1px), calc(100% - var(--s) * 20px - 2px)); }
 }
 /* PC windows with less than 800 px of story: the slides with one star put the words in a column on the left, as wide as they need,
    and the scene beside them with the whole height, laid out from its own spots (cl in parade.js). The snow line runs on under the words,
@@ -494,3 +496,41 @@
 .w-frame { background: #ffd23f; }
 .w-frame .w-picture { display: block; width: 100%; height: 100%; }
 .w-frame .w-picture:not([src]) { visibility: hidden; }
+/* A phone held sideways, or any window too short for the layouts above: the words on the left and the scene beside them, smaller,
+   with the buttons along the bottom as always. The crowds keep their words on top and stand smaller under them. */
+@media (orientation: landscape) and (max-height: 555.98px) {
+  .w-a > .w-slide { display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) minmax(0, 1fr); column-gap: 16px; padding-top: 50px; }
+  .w-a > .w-slide > .w-say { grid-area: 1 / 1 / 3 / 2; padding-right: 0; }
+  .w-a > .w-slide > .w-land { grid-area: 1 / 2 / 3 / 3; clip-path: inset(-100vh -9% -24px 0); } /* the snow line stays beside the words, not under them */
+  .w-a > .w-slide > .w-floor { grid-area: 3 / 1 / 4 / 3; }
+  .w-a.w-s-thanks > .w-slide > .w-say { grid-area: 1 / 1; }
+  .w-a > .w-slide > .w-bubble { grid-area: 2 / 1; align-self: start; margin: 8px 0 0 var(--gap); overflow-y: auto; max-height: calc(100% - 16px); }
+  .w-a:is(.w-s-cover, .w-s-ending, .w-s-gifts) > .w-slide > .w-say { grid-area: 1 / 1 / 2 / 3; padding-right: var(--gap); }
+  .w-a:is(.w-s-cover, .w-s-ending) > .w-slide > .w-land { grid-area: 2 / 1 / 3 / 3; clip-path: inset(-100vh -9% -24px); }
+  .w-a > .w-slide > .w-bank { grid-area: 2 / 1 / 3 / 3; }
+  .w-a > .w-slide > .w-sharing { grid-area: 1 / 1 / 3 / 3; display: grid; grid-template: auto 1fr / minmax(0, 1fr) max-content; gap: 12px 24px; align-items: stretch; padding: 0 var(--gap) 20px; } /* clear of the snow line, 19 px over the floor */
+  .w-a .w-sharing .w-say { grid-area: 1 / 1; padding: 0; } .w-a .w-sharing .w-two { grid-area: 2 / 1; align-self: start; width: 100%; } .w-a .w-sharing .w-eject { grid-area: 1 / 2 / 3 / 3; --most: 1; }
+  .w-a .w-land > * { --L: 3; --M: 2; --S: 1; --T: 1; --P: 2; --g: 2; }
+  .w-a .w-land > :is(.w-surprise, .w-cap) { --s: 2; }
+  .w-a.w-s-ending .w-moon, .w-a .w-huh { --s: 2; }
+  .w-a:is(.w-s-cover, .w-s-ending) .w-land > * { --M: 1; }
+  @container land (min-height: 140px) { .w-a:is(.w-s-cover, .w-s-ending) .w-land > * { --S: 2; --M: 2; } }
+  .w-a.w-s-guesses h1 { font-size: clamp(34px, 7vw, 64px); } .w-a.w-s-guesses.w-gone-santa h1 { font-size: clamp(28px, 4.4vw, 40px); }
+  /* The crowds have a wide, short land, as in a wide window, so they stand where they do there. */
+  .w-a:is(.w-s-cover, .w-s-ending) .w-actor:not(.w-tree-at) { left: clamp(calc(var(--s) * 20px + 2px), round(calc(var(--px) * 1%), 1px), calc(100% - var(--s) * 20px - 2px)); bottom: round(calc(var(--py) * 1% - 8px), 1px); }
+  .w-a:is(.w-s-cover, .w-s-ending) :is(.w-tree-at, .w-sign) { left: round(calc(var(--px) * 1%), 1px); right: auto; bottom: round(calc(var(--py) * 1% - 8px), 1px); }
+  .w-a:is(.w-s-cover, .w-s-ending) .w-sign { translate: -50% 0; }
+  .w-a:is(.w-s-cover, .w-s-ending) .w-hill { height: calc(var(--py) * 1% + 12px); }
+  .w-a:is(.w-s-arrival, .w-s-opening, .w-s-thanks) .w-land > * { --L: 3; }
+  @container land (max-height: 220px) or (max-width: 379px) { .w-a:is(.w-s-arrival, .w-s-opening) .w-land > * { --L: 2; } }
+  @container land (max-width: 300px) { .w-a.w-s-arrival .w-actor.w-L { left: round(30%, 1px); } .w-a.w-s-arrival .w-actor.w-T { left: round(57%, 1px); } .w-a.w-s-arrival .w-actor.w-T ~ .w-actor.w-T { left: round(86%, 1px); } }
+  .w-a .w-floor { height: 68px; }
+  .w-a.w-s-ending h1 { font-size: clamp(34px, 6vw, 56px); }
+  /* The animals: three rows where they fit, and below that your own row steps out, since the words say who you are with. */
+  .w-a.w-s-animals > .w-slide { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+  .w-a.w-s-animals .w-land > * { --M: 1; --T: 1; --front: 80px; --row: 77px; } .w-a.w-s-animals h1 .w-big { font-size: 56px; white-space: nowrap; }
+  @container land (max-height: 233px) { .w-a.w-s-animals .w-land > * { --front: 0px; } .w-a.w-s-animals .w-actor.w-M { display: none; } }
+  /* The picture to share as tall as the room between the bar at the top and the snow, and the words and buttons beside it. */
+  .w-a .w-sharing .w-eject { container-type: normal; width: max-content; margin-right: 44px; } /* clear of the close button above it */
+  .w-a .w-sharing .w-frame { --p: min(.5, tan(atan2(100dvh - 148px, 960px))); }
+}
