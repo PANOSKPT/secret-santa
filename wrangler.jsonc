@@ -4,8 +4,8 @@
   "main": "server/live.ts",
   "compatibility_date": "2026-12-01",
   "routes": [{ "pattern": "santa.mphkamelathos.gr", "custom_domain": true }],
-  // WRAPPED_READY stays "no" until the slides are finished. Until then the admin cannot open them.
-  "vars": { "SITE": "https://santa.mphkamelathos.gr", "WRAPPED_READY": "no" },
+  // WRAPPED_READY is "yes" since the slides are finished: the admin can open them once everyone has their gift.
+  "vars": { "SITE": "https://santa.mphkamelathos.gr", "WRAPPED_READY": "yes" },
   "triggers": { "crons": ["0 8 * * *"] },
   "workers_dev": false,
   "preview_urls": false,
