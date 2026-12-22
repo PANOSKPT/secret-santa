@@ -102,6 +102,11 @@ const routes: Record<string, Handler> = {
     return new Script(env.PAGES.steps)
   },
 
+  /** The story with made-up friends, for the admin to try. It also works while the story is not ready to open. */
+  async 'GET /api/admin/try.js'(_, __, env) {
+    return new Script(env.PAGES.try)
+  },
+
   async 'POST /api/admin/step'(visit, { from, to }, env) {
     if (to === 'wrapped' && env.WRAPPED_READY !== 'yes') throw new Refusal(409, 'not-ready')
     refuseIf(await visit.asServer('set_step', { p_from: from, p_to: to }), 409)

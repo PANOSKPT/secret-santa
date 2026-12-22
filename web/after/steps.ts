@@ -2,6 +2,8 @@
 import type { Kit } from './kit.ts'
 import type { Html } from '../ui.ts'
 
+const TRY = '/api/admin/try.js'
+
 export type Steps = { step: 'drawn' | 'gifts' | 'wrapped'; answered: number; people: number; ready: boolean }
 
 const words = {
@@ -25,6 +27,7 @@ const words = {
     stay: 'Stay here',
     isOpen: 'Wrapped is open',
     isOpenText: 'Everyone in the draw can watch it.',
+    tryIt: 'Try it with made-up friends',
   },
   el: {
     allHave: 'Όλοι πήραν το δώρο τους',
@@ -46,6 +49,7 @@ const words = {
     stay: 'Όχι, μένω εδώ',
     isOpen: 'Το Wrapped άνοιξε',
     isOpenText: 'Μπορούν να το δουν όλοι όσοι έπαιξαν.',
+    tryIt: 'Δοκίμασέ το με φανταστικούς φίλους',
   },
 }
 
@@ -68,15 +72,18 @@ export function drawPage(kit: Kit, steps: () => Steps, reload: () => Promise<voi
     askGifts: () => ask({ mood: 'excited', title: w.giftsTitle, text: w.giftsText, yes: w.giftsYes, no: w.notYet, run: move('drawn', 'gifts') }),
     askBack: () => ask({ mood: 'idle', title: w.backTitle, text: w.backText, yes: w.stepBack, no: w.stay, run: move('gifts', 'drawn') }),
     askWrapped: () => ask({ careful: true, mood: 'excited', title: w.wrapTitle, text: w.missing(people - answered) + w.wrapText, yes: w.openWrapped, no: w.notYet, run: move('gifts', 'wrapped') }),
+    // The story with made-up friends, which only the admin can fetch. Nothing in it reaches the server.
+    tryWrapped: async () => (await import(/* @vite-ignore */ TRY)).open(kit),
   })
+  const tryIt = html`<button class="btn plain" data-do="tryWrapped">${w.tryIt}</button>`
 
-  if (step === 'drawn') return { button: html`<button class="btn" data-do="askGifts">${w.allHave}</button>` }
-  if (step === 'wrapped') return { title: w.isOpen, body: html`<p>${w.isOpenText}</p>` }
+  if (step === 'drawn') return { button: html`<button class="btn" data-do="askGifts">${w.allHave}</button>${tryIt}` }
+  if (step === 'wrapped') return { title: w.isOpen, body: html`<p>${w.isOpenText}</p>${tryIt}` }
   return {
     title: w.given,
     body: html`<section><h2>${w.answered(answered, people)}</h2><div class="meter" aria-hidden="true">${Array.from({ length: people }, (_, i) => html`<i class="${i < answered && 'on'}"></i>`)}</div></section>
       <p>${ready ? w.secret : w.notReady}</p>
       <button class="btn" data-do="askWrapped" ${!ready && html`disabled`}>${w.openWrapped}</button>
-      <button class="btn plain" data-do="askBack">${w.stepBack}</button>`,
+      <button class="btn plain" data-do="askBack">${w.stepBack}</button>${tryIt}`,
   }
 }

@@ -10,7 +10,7 @@ export type Env = {
   /** 'yes' once the story at the end is finished. Until then the admin cannot open it. */
   WRAPPED_READY: string
   /** The code of the pages that come later, from scripts/build-pages.ts. They are never in dist, where anyone could fetch them. */
-  PAGES: { gifts: string; wrapped: string; steps: string }
+  PAGES: { gifts: string; wrapped: string; steps: string; try: string }
   VISITOR_LIMIT: { limit(visitor: { key: string }): Promise<{ success: boolean }> }
 }
 
