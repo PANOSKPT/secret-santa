@@ -501,7 +501,17 @@
 @media (orientation: landscape) and (max-height: 555.98px) {
   .w-a > .w-slide { display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) minmax(0, 1fr); column-gap: 16px; padding-top: 50px; }
   .w-a > .w-slide > .w-say { grid-area: 1 / 1 / 3 / 2; padding-right: 0; }
-  .w-a > .w-slide > .w-land { grid-area: 1 / 2 / 3 / 3; clip-path: inset(-100vh -9% -24px 0); } /* the snow line stays beside the words, not under them */
+  .w-a > .w-slide > .w-land { grid-area: 1 / 2 / 3 / 3; clip-path: inset(-100vh -9% -24px -100vw); }
+  /* The snow is one line across the screen. The scene stands flatter, so that line runs low under the words; the animals' rows stand without hills. */
+  .w-a:is(.w-s-arrival, .w-s-opening, .w-s-guesses, .w-s-thanks) { --flat: .35; }
+  .w-a:is(.w-s-arrival, .w-s-opening, .w-s-guesses, .w-s-thanks) > .w-slide > .w-land > .w-hill { height: calc(var(--y) * var(--flat) * 1% + 12px); }
+  .w-a:is(.w-s-arrival, .w-s-opening, .w-s-guesses, .w-s-thanks) > .w-slide > .w-land > .w-actor { bottom: round(calc(var(--y) * var(--flat) * 1% - 8px), 1px); }
+  .w-a:is(.w-s-arrival, .w-s-opening, .w-s-guesses, .w-s-thanks) > .w-slide > .w-land > .w-sign { bottom: calc(var(--y) * var(--flat) * 1% - 6px); }
+  .w-a.w-s-animals .w-land > .w-hill { display: none; }
+  @container land (max-height: 220px) { .w-a:is(.w-s-arrival, .w-s-guesses, .w-s-thanks) .w-land > * { --flat: .2; } }
+  @container land (max-height: 220px) { .w-a.w-each .w-land > * { --flat: 0; } .w-a.w-each .w-land > .w-hill { display: none; } }
+  /* Sofia and her sign step out, as in a narrow wide window: the words beside say it. The guess keeps its sign clear of the trees. */
+  .w-a.w-s-opening :is(.w-fastest, .w-sign.w-little, .w-hill), .w-a.w-s-guesses .w-tree-at { display: none; }
   .w-a > .w-slide > .w-floor { grid-area: 3 / 1 / 4 / 3; }
   .w-a.w-s-thanks > .w-slide > .w-say { grid-area: 1 / 1; }
   .w-a > .w-slide > .w-bubble { grid-area: 2 / 1; align-self: start; margin: 8px 0 0 var(--gap); overflow-y: auto; max-height: calc(100% - 16px); }
@@ -525,6 +535,8 @@
   @container land (max-height: 220px) or (max-width: 379px) { .w-a:is(.w-s-arrival, .w-s-opening) .w-land > * { --L: 2; } }
   @container land (max-width: 300px) { .w-a.w-s-arrival .w-actor.w-L { left: round(30%, 1px); } .w-a.w-s-arrival .w-actor.w-T { left: round(57%, 1px); } .w-a.w-s-arrival .w-actor.w-T ~ .w-actor.w-T { left: round(86%, 1px); } }
   .w-a .w-floor { height: 68px; }
+  /* Back and Next a little lower than the snow's edge, so the feet and labels standing on it stay clear of them. */
+  .w-a .w-steps { bottom: 8px; } .w-a .w-steps .round { width: 48px; height: 48px; } .w-a .w-steps .btn { min-height: 0; height: 48px; padding-block: 0; }
   .w-a.w-s-ending h1 { font-size: clamp(34px, 6vw, 56px); }
   /* The animals: three rows where they fit, and below that your own row steps out, since the words say who you are with. */
   .w-a.w-s-animals > .w-slide { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
