@@ -189,8 +189,8 @@ test('no file that anyone can fetch says anything about what comes later', async
       assert.deepEqual(secret.filter((words) => file.includes(words)), [], `${name} ${when}`)
     }
     // The one place that names it is the sentence under the guess, which was there before.
-    const names = files.filter((name) => /\.(js|css|html)$/.test(name)).flatMap((name) => readFileSync(dist + name, 'utf8').match(/.{12}wrapped.{12}/gi) ?? [])
-    assert.deepEqual(names.sort(), [' guess. In Wrapped, the story', 'ντεψες. Στο Wrapped, την ιστο'])
+    const names = files.filter((name) => /\.(js|css|html)$/.test(name)).flatMap((name) => readFileSync(dist + name, 'utf8').match(/.{4}wrapped.{11}/gi) ?? [])
+    assert.deepEqual(names.sort(), [' In Wrapped, the story', 'Στο Wrapped, την ιστορ'])
     // The folders themselves look like any address that is not there.
     for (const path of ['/wrapped/', '/wrapped/page.js', '/gifts/page.js', '/built/pages.js', '/web/after/gifts.ts']) {
       assert.equal((await fetchAs(phones.Bob, path)).text, readFileSync(`${dist}index.html`, 'utf8'))

@@ -31,6 +31,9 @@ export async function open(kit: Kit) {
   const w = () => words[kit.language()]
 
   const style = html`<style>
+    .form .stage { min-height: 0; }
+    .form .snow form { gap: 18px; }
+    @media (orientation: portrait) { .form .stage:not(.crowd) .sprite { --s: 3; } }
     .under { display: flex; justify-content: space-between; gap: 12px; margin: 6px 4px 0; font-size: 14px; line-height: 1.35; color: #57526a; }
     .field .under span { margin: 0; font-size: 14px; font-weight: 500; }
     .field textarea { display: block; width: 100%; padding: 14px 18px; border: var(--line); border-radius: 20px; background: #fff; color: inherit; font: 600 19px/1.35 var(--text); resize: none; }
@@ -50,7 +53,7 @@ ${value}</textarea>`}</label>
     show('page', () => scene('pink', html`${style}${bar()}${head(w().title)}${stage(sprite(state.me!.animal, isSaved ? 'excited' : 'idle'))}
       <div class="snow"><form data-do="saveGift"><p>${w().optional}</p>
       ${counted('got', w().got, w().gotWho, 60, got ?? '')}${counted('thanks', w().thanks, w().thanksWho, 200, thanks ?? '')}
-      ${isSaved && note(w().saved)}<button class="btn">${w().save}</button></form></div>`), { keep: isSaved, after: () => { count(); if (!isSaved) kit.offerNews() } })
+      ${isSaved && note(w().saved)}<button class="btn">${w().save}</button></form></div>`, 'form'), { keep: isSaved, after: () => { count(); if (!isSaved) kit.offerNews() } })
 
   actions.saveGift = async (form) => {
     const answers = { got: kit.textIn(form, 'got'), thanks: kit.textIn(form, 'thanks').replace(/\r\n/g, '\n') }
