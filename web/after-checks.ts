@@ -6,6 +6,7 @@ import { text } from 'node:stream/consumers'
 import { after, afterEach, beforeEach, test } from 'node:test'
 import type { KeyInput } from 'puppeteer-core'
 import { pages } from '../built/pages.js'
+import { traces } from '../scripts/build-pages.ts'
 import { asRole, db, env as phoneEnv, Phone, reset } from '../server/stand-ins.ts'
 import { closeSite, env, site, Visitor } from './browser-site.ts'
 
@@ -24,7 +25,11 @@ afterEach(async () => {
 after(closeSite)
 
 /** A draw in a circle, in this order. Ada is the admin. */
-async function party(...names: string[]) {
+const party = (...names: string[]) => circles(names)
+
+/** A draw in several circles: each one gives to the next in its own circle. */
+async function circles(...groups: string[][]) {
+  const names = groups.flat()
   const phones = Object.fromEntries(names.map((name) => [name, new Phone(name)]))
   for (const { email } of Object.values(phones)) await db.query('insert into auth.users (email, google_sub) values ($1, $2)', [email, `google-${email}`])
   const { rows } = await db.query<{ id: string; name: string }>(
@@ -32,7 +37,7 @@ async function party(...names: string[]) {
   for (const name of names) assert.equal((await phones[name]!.login()).status, 204)
   const ids = Object.fromEntries(rows.map(({ id, name }) => [name, id]))
   const [{ state }] = (await asRole('service_role', null, 'select draw_state() as state')) as [{ state: object }]
-  const matches = names.map((name, i) => ({ giver: ids[name], receiver: ids[names[(i + 1) % names.length]!] }))
+  const matches = groups.flatMap((group) => group.map((name, i) => ({ giver: ids[name], receiver: ids[group[(i + 1) % group.length]!] })))
   await asRole('service_role', null, 'select save_draw($1, $2)', [state, JSON.stringify(matches)])
   return { phones, ids }
 }
@@ -205,6 +210,17 @@ test('the admin tries the story with made-up friends, and nothing reaches the se
   for (const which of ['A normal story', 'Two who had each other', 'Someone left']) {
     await admin.press(which)
     await admin.page.waitForSelector('.w-story')
+    if (which === 'A normal story') {
+      // Back steps back here too, and on the first slide closes the story to the preview.
+      await forward(admin)
+      await admin.page.goBack().catch(() => {})
+      await admin.page.waitForSelector('.w-story .w-looks.w-s-cover')
+      await admin.page.goBack().catch(() => {})
+      await admin.sees('Try it with made-up friends')
+      assert.equal(await admin.page.$('.w-story'), null)
+      await admin.press(which)
+      await admin.page.waitForSelector('.w-story')
+    }
     const seen = await walk(admin, async () => {})
     assert.ok(seen.includes('gifts') && seen.at(-1) === 'share', which)
     await admin.press('Close')
@@ -213,6 +229,160 @@ test('the admin tries the story with made-up friends, and nothing reaches the se
   assert.deepEqual(admin.requests.filter((r) => /wrapped|vote/.test(r)), [], 'no vote and no story from the server')
   await admin.press('Back')
   await admin.page.waitForSelector('[data-do=tab]')
+})
+
+/** Bob, with the story open: three in a circle, everyone answered and the story is open. */
+async function storyFor(language: 'en' | 'el' = 'en', before?: () => void) {
+  const { phones, ids } = await party('Ada', 'Bob', 'Cat')
+  await db.query('update members set language = $1', [language])
+  for (const name of ['Ada', 'Bob', 'Cat']) await phones[name]!.send('POST /api/match')
+  await step(phones.Ada!, 'drawn', 'gifts')
+  await asRole('authenticated', ids.Ada!, 'select save_answers($1, $2)', ['A mug', null])
+  await asRole('authenticated', ids.Cat!, 'select save_answers($1, $2)', ['Socks', 'Thank you, Bob!'])
+  await step(phones.Ada!, 'gifts', 'wrapped')
+  const bob = await visit(phones.Bob!, language === 'el' ? { language: 'el-GR' } : {})
+  if (before) {
+    await bob.page.evaluateOnNewDocument(before)
+    await bob.page.reload()
+  }
+  await bob.page.locator('[data-do=openStory]').click()
+  await bob.page.waitForSelector('.w-story')
+  return { bob, phones, ids }
+}
+
+/** Goes on until a slide of this kind is shown. */
+async function goTo(visitor: Visitor, kind: string) {
+  for (let n = 0; n < 12 && (await kindOn(visitor)) !== kind; n++) await forward(visitor)
+  assert.equal(await kindOn(visitor), kind)
+}
+
+test('a phone that cannot play an easing still moves on cleanly, one slide at a time', async () => {
+  // iOS 17.1 and older throw on linear() easings in Element.animate().
+  const { bob } = await storyFor('en', () => {
+    const animate = Element.prototype.animate
+    Element.prototype.animate = function (frames, options) {
+      if (JSON.stringify([frames, options]).includes('linear(')) throw new TypeError('The provided easing is not valid')
+      return animate.call(this, frames, options)
+    }
+  })
+  for (const kind of ['arrival', 'opening', 'animals']) {
+    await forward(bob)
+    assert.equal(await kindOn(bob), kind)
+    await bob.page.waitForFunction(() => !document.querySelector('.w-story > :is(.w-leaving, .w-was, .w-walker)'), { timeout: 3000 })
+    assert.equal(await bob.page.$$eval('.w-story .w-slide:not(.w-gone)', (all) => all.length), 1, kind)
+  }
+  await forward(bob, 'ArrowLeft')
+  assert.equal(await kindOn(bob), 'opening')
+})
+
+test('Back goes back one slide, and on the first one closes the story; closing leaves nothing behind', async () => {
+  const { bob } = await storyFor()
+  const url = bob.page.url()
+  await forward(bob)
+  await forward(bob)
+  assert.equal(await kindOn(bob), 'opening')
+  for (const kind of ['arrival', 'cover']) {
+    await bob.page.goBack({ waitUntil: 'domcontentloaded' }).catch(() => {})
+    await bob.page.waitForFunction((kind) => document.querySelector(`.w-story .w-looks.w-s-${kind}`), {}, kind)
+  }
+  assert.equal(bob.page.url(), url)
+  await bob.page.goBack().catch(() => {})
+  await bob.page.waitForSelector('[data-do=openStory]')
+  assert.equal(await bob.page.$('.w-story'), null)
+  assert.equal(bob.page.url(), url, 'still on the site')
+  // Closing with the cross or Done takes its own entry with it: the next Back leaves the site as it would have before.
+  for (const close of ['.w-quit', 'done']) {
+    await bob.page.locator('[data-do=openStory]').click()
+    await bob.page.waitForSelector('.w-story')
+    await forward(bob)
+    if (close === 'done') {
+      await goTo(bob, 'share')
+      await bob.page.locator('.w-steps .w-forward').click()
+    } else await bob.page.click(close)
+    await bob.page.waitForSelector('[data-do=openStory]')
+    assert.equal(await bob.page.evaluate(() => (history.state as { story?: string } | null)?.story), undefined, `no entry of the story is left after ${close}`)
+  }
+  await Promise.all([bob.page.waitForNavigation(), bob.page.goBack()])
+  assert.match(bob.page.url(), /\/privacy$/)
+})
+
+test('a sideways swipe over the gifts moves the story on, and the list still scrolls', async () => {
+  const { phones, ids } = await party('Ada', 'Bob', 'Cat', 'Dan', 'Eve', 'Fay', 'Gus', 'Hal')
+  for (const name of Object.keys(phones)) await phones[name]!.send('POST /api/match')
+  await step(phones.Ada!, 'drawn', 'gifts')
+  for (const name of Object.keys(ids)) await asRole('authenticated', ids[name]!, 'select save_answers($1, $2)', [`A long present from ${name}, with stars and a ribbon`, null])
+  await step(phones.Ada!, 'gifts', 'wrapped')
+  const bob = await visit(phones.Bob!, { width: 320, height: 568 })
+  await bob.page.locator('[data-do=openStory]').click()
+  await bob.page.waitForSelector('.w-story')
+  await goTo(bob, 'gifts')
+  await bob.page.waitForFunction(() => !document.querySelector('.w-story > .w-leaving'))
+  const bank = (await bob.page.$eval('.w-bank', (el) => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, scrolls: el.scrollHeight > el.clientHeight } }))
+  assert.ok(bank.scrolls, 'the list is longer than its room')
+  // Up and down scrolls the list.
+  await bob.page.touchscreen.touchStart(bank.x, bank.y + 60)
+  for (let i = 1; i <= 6; i++) await bob.page.touchscreen.touchMove(bank.x, bank.y + 60 - i * 20)
+  await bob.page.touchscreen.touchEnd()
+  await bob.page.waitForFunction(() => document.querySelector('.w-bank')!.scrollTop > 20)
+  assert.equal(await kindOn(bob), 'gifts')
+  // Sideways moves on.
+  await bob.page.touchscreen.touchStart(bank.x + 100, bank.y)
+  for (let i = 1; i <= 8; i++) await bob.page.touchscreen.touchMove(bank.x + 100 - i * 25, bank.y)
+  await bob.page.touchscreen.touchEnd()
+  await bob.page.waitForFunction(() => !document.querySelector('.w-story .w-looks.w-s-gifts'), { timeout: 3000 })
+})
+
+test('if the picture to share cannot be made, the slide says so instead of showing buttons that do nothing', async () => {
+  for (const language of ['en', 'el'] as const) {
+    await reset()
+    env.WRAPPED_READY = phoneEnv.WRAPPED_READY = 'yes'
+    const { bob } = await storyFor(language, () => {
+      HTMLCanvasElement.prototype.toBlob = function () { throw new Error('no canvas here') }
+    })
+    await goTo(bob, 'share')
+    await bob.waitForText(language === 'en' ? 'Your picture couldn’t be made on this device. Everything else is still here.' : 'Η εικόνα σου δεν μπόρεσε να φτιαχτεί σε αυτή τη συσκευή. Όλα τα άλλα είναι εδώ.')
+    assert.equal(await bob.page.$('[data-story=share], [data-story=save], .w-frame'), null)
+    bob.problems.length = 0
+  }
+})
+
+test('a vote that fails is said out loud, and the message goes with the slide', async () => {
+  const { bob } = await storyFor()
+  await goTo(bob, 'gifts')
+  bob.offline = true
+  await bob.page.click('[data-vote]')
+  await bob.page.waitForFunction(() => document.querySelector('#wrapped-said[role=status]')?.textContent?.trim())
+  const said = await bob.page.$eval('#wrapped-said', (el) => el.textContent)
+  assert.equal(said, 'Your vote didn’t save. Try again.')
+  assert.ok(await bob.page.$eval('#wrapped-said', (el) => !el.closest('.w-story') && el.classList.contains('sr')))
+  bob.offline = false
+  await forward(bob)
+  assert.equal(await bob.page.$eval('#wrapped-said', (el) => el.textContent), '')
+  await forward(bob, 'ArrowLeft')
+  assert.equal(await bob.page.$eval('#wrapped-said', (el) => el.textContent), '')
+  bob.problems.length = 0 // the vote that could not reach the server
+})
+
+test('only two who had each other get their slide, and nobody else can tell it exists', async () => {
+  const { phones, ids } = await circles(['Ada', 'Bob', 'Cat'], ['Dan', 'Eve'])
+  for (const name of Object.keys(phones)) await phones[name]!.send('POST /api/match')
+  await step(phones.Ada!, 'drawn', 'gifts')
+  await asRole('authenticated', ids.Eve!, 'select save_answers($1, $2)', ['A scarf', 'Thanks, Dan!'])
+  await step(phones.Ada!, 'gifts', 'wrapped')
+  const shown: Record<string, string[]> = {}
+  for (const name of ['Dan', 'Bob']) {
+    const visitor = await visit(phones[name]!)
+    await visitor.page.locator('[data-do=openStory]').click()
+    await visitor.page.waitForSelector('.w-story')
+    const style = await visitor.page.$eval('#wrapped-style', (el) => el.textContent!)
+    assert.equal(style.includes('.w-each'), name === 'Dan', `${name}'s styles`)
+    shown[name] = await walk(visitor, async () => {})
+    assert.ok(visitor.requests.includes('GET /api/wrapped/page.js'))
+  }
+  assert.equal(shown.Dan!.filter((kind) => kind === 'guesses').length, 3, 'wait, each other and the guess')
+  assert.equal(shown.Bob!.filter((kind) => kind === 'guesses').length, 1)
+  assert.deepEqual(traces(pages.wrapped), [], 'the ordinary script holds none of its words, classes or keyframes')
+  assert.ok(traces(pages.wrappedEach).length > 20)
 })
 
 test('stepping back returns friends to their match, and the story stays closed until it is finished', async () => {
@@ -281,7 +451,7 @@ test('no file that anyone can fetch says anything about what comes later', async
   // The slides' own class names and keyframes, and their art, which is drawn inside the script.
   secret.push('w-story', 'w-slide', 'w-looks', 'w-bank', 'w-stamp', 'w-each', 'w-picture')
   const art = [...readFileSync(new URL('after/wrapped/art.ts', import.meta.url), 'utf8').matchAll(/rows\(\s*['`]\s*([^'`\n]{10})/g)].map((found) => found[1]!.trim())
-  assert.ok(art.length >= 5 && art.every((rows) => pages.wrapped.includes(rows)), 'the art is in the script')
+  assert.ok(art.length >= 5 && art.every((rows) => pages.wrappedEach.includes(rows)), 'the art is in the script')
   secret.push(...art)
 
   const { phones } = await party('Ada', 'Bob', 'Cat')
