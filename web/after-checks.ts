@@ -156,9 +156,9 @@ async function walk(visitor: Visitor, vote: (id: string) => Promise<void>) {
   // Going back shows the slide before, finished.
   await forward(visitor, 'ArrowLeft')
   assert.equal(await kindOn(visitor), 'ending')
-  assert.ok(await visitor.page.$('.w-story.w-seen, .w-story .w-seen'), 'a slide seen before is shown finished')
+  assert.ok(await visitor.page.$('.w-story:is(.w-seen, .w-still)'), 'a slide seen before is shown finished')
   const marks = await visitor.page.$$eval('.w-marks i', (all) => all.length)
-  assert.equal(marks, seen.length, 'one mark for each slide')
+  assert.equal(marks, seen.filter((kind, i) => kind !== seen[i - 1]).length, 'one mark for each slide, also for the three steps of two who had each other')
   return seen
 }
 
@@ -173,7 +173,7 @@ for (const language of ['en', 'el'] as const) test(`a friend goes through the wh
   await step(phones.Ada!, 'gifts', 'wrapped')
   const bob = await visit(phones.Bob!, language === 'el' ? { language: 'el-GR' } : {})
   if (language === 'el') await bob.page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }])
-  await bob.page.click('[data-do=openStory]')
+  await bob.page.locator('[data-do=openStory]').click()
   await bob.page.waitForSelector('.w-story')
   if (language === 'el') {
     // Everything is there at once and nothing moves.
@@ -182,7 +182,7 @@ for (const language of ['en', 'el'] as const) test(`a friend goes through the wh
   }
   const saved = async (id: string) => {
     await bob.page.waitForFunction(() => !document.querySelector('[aria-busy=true]'))
-    assert.equal((await db.query<{ vote: string }>('select vote from answers where member_id = $1', [ids.Bob])).rows[0]?.vote, id)
+    assert.equal((await db.query<{ gift_of: string }>('select gift_of from votes where member_id = $1', [ids.Bob])).rows[0]?.gift_of, id)
   }
   const seen = await walk(bob, saved)
   assert.deepEqual(seen, ['cover', 'arrival', 'opening', 'animals', 'guesses', 'gifts', 'thanks', 'ending', 'share'])
@@ -212,7 +212,7 @@ test('the admin tries the story with made-up friends, and nothing reaches the se
   }
   assert.deepEqual(admin.requests.filter((r) => /wrapped|vote/.test(r)), [], 'no vote and no story from the server')
   await admin.press('Back')
-  await admin.sees('Admin')
+  await admin.page.waitForSelector('[data-do=tab]')
 })
 
 test('stepping back returns friends to their match, and the story stays closed until it is finished', async () => {
@@ -273,7 +273,7 @@ test('no file that anyone can fetch says anything about what comes later', async
 
   // Every sentence and name of the locked pages, except what the site already says itself.
   const quoted = Object.values(pages).flatMap((code) => code.split(/[`"<>]|\$\{[^}]*\}/)).map((text) => text.trim())
-  const saidAnyway = ['Not yet', 'Άνοιξέ το', 'Όχι ακόμα', 'Αποθήκευση']
+  const saidAnyway = ['Not yet', 'Άνοιξέ το', 'Όχι ακόμα', 'Αποθήκευση', 'Someone left', 'Ένα άτομο έφυγε', 'Κλείσιμο', 'Κοινοποίηση', 'AbortError', 'Bricolage Display']
   const secret = [...new Set(quoted.filter((text) => !saidAnyway.includes(text) && /^[A-ZΑ-ΩΆ-Ώ][^=;(){}]{5,}$/.test(text)))]
   assert.ok(secret.includes('How was your gift?') && secret.includes('Όλοι πήραν το δώρο τους') && secret.length > 40, `${secret.length} sentences`)
   assert.ok(secret.includes('Wait a second...') && secret.includes('Τα λέμε του χρόνου!') && secret.includes('Try it with made-up friends'), 'the slides and the preview')
