@@ -325,6 +325,7 @@ const ADMIN_ROUTES = [
   'POST /api/admin/emails',
   'GET /api/admin/reveal',
   'GET /api/admin/page.js',
+  'GET /api/admin/try.js',
   'POST /api/admin/step',
   'GET /api/admin/no-such-route',
 ]

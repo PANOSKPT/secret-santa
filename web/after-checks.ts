@@ -4,6 +4,7 @@ import { once } from 'node:events'
 import { get, type IncomingMessage } from 'node:http'
 import { text } from 'node:stream/consumers'
 import { after, afterEach, beforeEach, test } from 'node:test'
+import type { KeyInput } from 'puppeteer-core'
 import { pages } from '../built/pages.js'
 import { asRole, db, env as phoneEnv, Phone, reset } from '../server/stand-ins.ts'
 import { closeSite, env, site, Visitor } from './browser-site.ts'
@@ -106,9 +107,112 @@ test('a friend answers, changes it, and sees the story once the admin opens it',
   await bob.sees('Your Wrapped is ready')
   assert.equal((await db.query<{ got: string }>('select got from answers where member_id = $1', [ids.Bob])).rows[0]!.got, 'A mug with a <b>frog</b>')
   await bob.press('Open it')
-  await bob.waitForText('The slides go here.')
-  await bob.press('Back')
+  await bob.sees('Christmas 2026')
+  await bob.press('Close')
   await bob.sees('Your Wrapped is ready')
+})
+
+/** The kind of slide on screen, as its class says. */
+const kindOn = (visitor: Visitor) => visitor.page.$eval('.w-story .w-looks', (el) => [...el.classList].find((c) => c.startsWith('w-s-'))!.slice(4))
+
+/** Goes to the next step and waits until it is there. */
+async function forward(visitor: Visitor, key: KeyInput = 'ArrowRight') {
+  await visitor.page.evaluate(() => Object.assign(window, { wasOn: document.querySelector('.w-story .w-looks') }))
+  await visitor.page.keyboard.press(key)
+  await visitor.page.waitForFunction(() => document.querySelector('.w-story .w-looks') !== (window as unknown as { wasOn: Element }).wasOn, { timeout: 5000 })
+}
+
+/** Walks the whole story: votes, changes the vote, and checks the picture to share. Gives the kinds of slide it saw. */
+async function walk(visitor: Visitor, vote: (id: string) => Promise<void>) {
+  const seen: string[] = []
+  for (let n = 0; n < 20; n++) {
+    const kind = await kindOn(visitor)
+    seen.push(kind)
+    if (kind === 'gifts') {
+      const ids = await visitor.page.$$eval('[data-vote]', (buttons) => buttons.map((b) => (b as HTMLElement).dataset.vote!))
+      assert.ok(ids.length >= 1)
+      assert.equal(await visitor.page.$('.w-bank .w-shown'), null, 'no counts before a vote')
+      for (const id of [ids[0]!, ids.at(-1)!]) {
+        await visitor.page.click(`[data-vote="${id}"]`)
+        await visitor.page.waitForSelector(`[data-vote="${id}"][aria-pressed="true"]`)
+        await vote(id)
+      }
+      assert.equal(await visitor.page.$$eval('[aria-pressed="true"]', (b) => b.length), 1)
+      assert.ok(await visitor.page.$('.w-bank.w-voted .w-shown'), 'the counts after a vote')
+    }
+    if (kind === 'share') {
+      await visitor.page.waitForSelector('.w-picture[src^="data:image/png"]')
+      const size = await visitor.page.$eval('.w-picture', async (img) => {
+        const picture = img as HTMLImageElement
+        await picture.decode()
+        return [picture.naturalWidth, picture.naturalHeight]
+      })
+      assert.deepEqual(size, [1080, 1920])
+      assert.ok(await visitor.page.$$eval('[data-story=share], [data-story=save]', (b) => b.every((button) => !(button as HTMLButtonElement).disabled)))
+      break
+    }
+    await forward(visitor)
+  }
+  // Going back shows the slide before, finished.
+  await forward(visitor, 'ArrowLeft')
+  assert.equal(await kindOn(visitor), 'ending')
+  assert.ok(await visitor.page.$('.w-story.w-seen, .w-story .w-seen'), 'a slide seen before is shown finished')
+  const marks = await visitor.page.$$eval('.w-marks i', (all) => all.length)
+  assert.equal(marks, seen.length, 'one mark for each slide')
+  return seen
+}
+
+for (const language of ['en', 'el'] as const) test(`a friend goes through the whole story, votes and changes the vote, ${language}`, async () => {
+  const { phones, ids } = await party('Ada', 'Bob', 'Cat')
+  await db.query(`update members set language = $1, joined_at = now() - interval '1 hour' * (case name when 'Ada' then 3 when 'Bob' then 2 else 1 end)`, [language])
+  await db.query(`update members set animal = 'fox' where name = 'Cat'`)
+  for (const name of ['Ada', 'Bob', 'Cat']) await phones[name]!.send('POST /api/match')
+  await step(phones.Ada!, 'drawn', 'gifts')
+  await asRole('authenticated', ids.Ada!, 'select save_answers($1, $2)', ['A <b>bold</b> mug', null])
+  await asRole('authenticated', ids.Cat!, 'select save_answers($1, $2)', ['Socks', 'Thank you, Bob!'])
+  await step(phones.Ada!, 'gifts', 'wrapped')
+  const bob = await visit(phones.Bob!, language === 'el' ? { language: 'el-GR' } : {})
+  if (language === 'el') await bob.page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }])
+  await bob.page.click('[data-do=openStory]')
+  await bob.page.waitForSelector('.w-story')
+  if (language === 'el') {
+    // Everything is there at once and nothing moves.
+    assert.ok(await bob.page.$('.w-story.w-still'))
+    assert.equal(await bob.page.evaluate(() => document.getAnimations().filter((a) => (a as CSSAnimation).playState === 'running' && (a.effect as KeyframeEffect).target?.closest?.('.w-slide')).length), 0)
+  }
+  const saved = async (id: string) => {
+    await bob.page.waitForFunction(() => !document.querySelector('[aria-busy=true]'))
+    assert.equal((await db.query<{ vote: string }>('select vote from answers where member_id = $1', [ids.Bob])).rows[0]?.vote, id)
+  }
+  const seen = await walk(bob, saved)
+  assert.deepEqual(seen, ['cover', 'arrival', 'opening', 'animals', 'guesses', 'gifts', 'thanks', 'ending', 'share'])
+  assert.ok(bob.requests.filter((r) => r === 'POST /api/wrapped/vote').length >= 2)
+  const text = await bob.text()
+  assert.doesNotMatch(text, /<b>/)
+  await bob.page.keyboard.press('Escape')
+  await bob.page.waitForSelector('[data-do=openStory]')
+})
+
+test('the admin tries the story with made-up friends, and nothing reaches the server', async () => {
+  const { phones } = await party('Ada', 'Bob', 'Cat')
+  env.WRAPPED_READY = phoneEnv.WRAPPED_READY = 'no'
+  const admin = await visit(phones.Ada!)
+  await admin.press('Admin')
+  await admin.press('Draw')
+  await admin.press('Try it with made-up friends')
+  await admin.sees('Try it with made-up friends')
+  assert.ok(admin.requests.includes('GET /api/admin/try.js'))
+  for (const which of ['A normal story', 'Two who had each other', 'Someone left']) {
+    await admin.press(which)
+    await admin.page.waitForSelector('.w-story')
+    const seen = await walk(admin, async () => {})
+    assert.ok(seen.includes('gifts') && seen.at(-1) === 'share', which)
+    await admin.press('Close')
+    await admin.sees('Try it with made-up friends')
+  }
+  assert.deepEqual(admin.requests.filter((r) => /wrapped|vote/.test(r)), [], 'no vote and no story from the server')
+  await admin.press('Back')
+  await admin.sees('Admin')
 })
 
 test('stepping back returns friends to their match, and the story stays closed until it is finished', async () => {
@@ -172,7 +276,13 @@ test('no file that anyone can fetch says anything about what comes later', async
   const saidAnyway = ['Not yet', 'Άνοιξέ το', 'Όχι ακόμα', 'Αποθήκευση']
   const secret = [...new Set(quoted.filter((text) => !saidAnyway.includes(text) && /^[A-ZΑ-ΩΆ-Ώ][^=;(){}]{5,}$/.test(text)))]
   assert.ok(secret.includes('How was your gift?') && secret.includes('Όλοι πήραν το δώρο τους') && secret.length > 40, `${secret.length} sentences`)
-  secret.push('/api/gifts', '/api/wrapped', 'page.js', 'Πώς ήταν το δώρο σου;', 'Τι δώρο πήρες;', 'saveGift', 'openStory', 'askGifts', 'askWrapped', 'askBack', 'gifts/', 'wrapped/')
+  assert.ok(secret.includes('Wait a second...') && secret.includes('Τα λέμε του χρόνου!') && secret.includes('Try it with made-up friends'), 'the slides and the preview')
+  secret.push('/api/gifts', '/api/wrapped', 'page.js', 'try.js', 'Πώς ήταν το δώρο σου;', 'Τι δώρο πήρες;', 'saveGift', 'openStory', 'askGifts', 'askWrapped', 'askBack', 'tryWrapped', 'tryStory', 'gifts/', 'wrapped/')
+  // The slides' own class names and keyframes, and their art, which is drawn inside the script.
+  secret.push('w-story', 'w-slide', 'w-looks', 'w-bank', 'w-stamp', 'w-each', 'w-picture')
+  const art = [...readFileSync(new URL('after/wrapped/art.ts', import.meta.url), 'utf8').matchAll(/rows\(\s*['`]\s*([^'`\n]{10})/g)].map((found) => found[1]!.trim())
+  assert.ok(art.length >= 5 && art.every((rows) => pages.wrapped.includes(rows)), 'the art is in the script')
+  secret.push(...art)
 
   const { phones } = await party('Ada', 'Bob', 'Cat')
   const fetchAs = async (phone: Phone | undefined, path: string) => {
@@ -195,8 +305,10 @@ test('no file that anyone can fetch says anything about what comes later', async
     for (const path of ['/wrapped/', '/wrapped/page.js', '/gifts/page.js', '/built/pages.js', '/web/after/gifts.ts']) {
       assert.equal((await fetchAs(phones.Bob, path)).text, readFileSync(`${dist}index.html`, 'utf8'))
     }
-    const steps = await Promise.all([undefined, phones.Bob, phones.Ada].map(async (phone) => (await fetchAs(phone, '/api/admin/page.js')).status))
-    assert.deepEqual(steps, [401, 403, 200])
+    for (const path of ['/api/admin/page.js', '/api/admin/try.js']) {
+      const statuses = await Promise.all([undefined, phones.Bob, phones.Ada].map(async (phone) => (await fetchAs(phone, path)).status))
+      assert.deepEqual(statuses, [401, 403, 200], path)
+    }
   }
 })
 
