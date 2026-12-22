@@ -1,4 +1,4 @@
-// Dates the updates in web/news.ts that have no date yet with today in Greece. Run it on the day they go online, then commit.
+// Dates the updates in web/news.ts that have no date yet with today in Greece. Run it right before the deploy, then commit.
 //
 //   node scripts/date-news.ts           writes the dates
 //   node scripts/date-news.ts --check   stops unless every update is dated and committed. `wrangler deploy` runs this first
@@ -20,13 +20,14 @@ export function dated(file: string, entries: News[], date: string) {
 export function problem(entries: News[], isCommitted: boolean) {
   const waiting = entries.filter((entry) => !entry.date).map((entry) => entry.id)
   if (waiting.length) return `Not deployed: ${waiting.join(', ')} has no date in web/news.ts. Run: node scripts/date-news.ts, and commit it.`
-  if (!isCommitted) return 'Not deployed: commit web/news.ts first, so the dates never change.'
+  if (!isCommitted) return 'Not deployed: commit web/news.ts and web/public/updates first, so the dates never change.'
 }
 
 if (import.meta.main) {
   const path = new URL('../web/news.ts', import.meta.url).pathname
+  const pictures = new URL('../web/public/updates', import.meta.url).pathname
   if (process.argv[2] === '--check') {
-    const why = problem(news, !execFileSync('git', ['status', '--porcelain', '--', path], { encoding: 'utf8' }))
+    const why = problem(news, !execFileSync('git', ['status', '--porcelain', '--', path, pictures], { encoding: 'utf8' }))
     if (why) {
       console.error(why)
       process.exitCode = 1

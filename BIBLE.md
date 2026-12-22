@@ -88,9 +88,9 @@ Server code must stay under 10 ms of computing time per request, which is Cloudf
 Pushing to GitHub does not change the live site. Only a deploy does.
 
 1. Change the code, run the checks, show the owner, and wait for their yes.
-2. If there is a new entry in `web/news.ts`, run `node scripts/date-news.ts` on the day it goes online. Commit and push to GitHub.
+2. If there is a new entry in `web/news.ts`, run `node scripts/date-news.ts` right before the deploy. Commit and push to GitHub.
 3. If there are new migrations, apply them before deploying. Members and matches are real, so a migration must keep them.
-4. `npm run build`, then `npx wrangler deploy`, which builds once more and stops if an update has no date. Then check the live site.
+4. `npx wrangler deploy`. It builds the pages first, and stops if an update has no date. Then check the live site.
 
 A deploy replaces the pages and the server code. It does not touch the database or the Worker secrets.
 

@@ -32,7 +32,7 @@ export async function announce(args: string[], env: { RESEND_KEY?: string; SITE?
     return `Nothing sent. ${members.length} would get "${entry.id}" (${count}). Previews: ${files.join(', ')}`
   }
 
-  if (!entry.date) throw new Error(`"${entry.id}" is not online yet.`)
+  if (!entry.date) throw new Error(`"${entry.id}" has no date, so it is not online yet.`)
   if (!env.RESEND_KEY) throw new Error('Set RESEND_KEY to send.')
   if (members.length > BATCH_LIMIT) throw new Error(`Resend sends at most ${BATCH_LIMIT} emails at once, and there are ${members.length}.`)
   // The same key within 24 hours makes Resend skip the batch, so running this twice emails nobody twice.

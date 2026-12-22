@@ -27,6 +27,11 @@ test('a deploy stops for an update without a date, or a date that is not committ
   assert.equal(problem([entry('old-thing', '2026-01-02')], true), undefined)
 })
 
+test('every deploy runs the check and builds the pages again', () => {
+  const config = readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8')
+  assert.match(config, /"build": \{ "command": "node scripts\/date-news\.ts --check && npm run build" \}/)
+})
+
 test('today is the day in Greece', (t) => {
   t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-12-23T21:59:00Z') })
   assert.equal(today(), '2026-12-23')
