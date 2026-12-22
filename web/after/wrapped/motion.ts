@@ -27,7 +27,7 @@ type Hooks = {
 type Leaving = { node: HTMLElement; by: number; x: number; you?: DOMRect; box: DOMRect; sky: string; looks: string }
 type Parts = { slide: HTMLElement; land: HTMLElement | null; hills: HTMLElement[]; floor: HTMLElement | null }
 
-let player: { move(by: number): void; close(): void; hooks: Hooks; kind(): Kind; still: boolean } | undefined
+let player: { move(by: number): void; close(back?: boolean): void; hooks: Hooks; kind(): Kind; first(): boolean; still: boolean } | undefined
 const app = () => document.getElementById('app')!
 /** The admin's preview and the real story are two scripts with their own copy of this. Each answers only for its own story. */
 const OWNER = Math.random().toString(36).slice(2)
@@ -98,11 +98,13 @@ export function play(kit: Kit, lang: Language, steps: Step[], hooks: Hooks): Pla
     draw(true)
   }
 
-  function close() {
+  /** Back is true when the phone's Back has already taken the story's step out of the history. */
+  function close(back = false) {
     gone = true
     player = undefined
     fits.disconnect()
     words_.disconnect()
+    if (!back && isOurs(history.state)) history.back()
     hooks.close()
   }
 
@@ -169,7 +171,22 @@ export function play(kit: Kit, lang: Language, steps: Step[], hooks: Hooks): Pla
   function walkOver(story: HTMLElement, { by, x, you, box }: Leaving) {
     const sprite = story.querySelector<HTMLElement>('.w-looks [data-you] .sprite')
     let walker: HTMLElement | undefined
-    if (you && sprite) {
+    const done = () => {
+      story.querySelectorAll(':scope > .w-was, :scope > .w-leaving').forEach((el) => el.remove())
+      walker?.remove()
+      if (sprite) sprite.style.visibility = ''
+      story.classList.remove('w-moving')
+    }
+    const later = setTimeout(done, glide(story).duration + 60)
+    // A phone that cannot play the walk, such as one that cannot read the easing, gets the new slide at once.
+    try {
+      walk()
+    } catch {
+      clearTimeout(later)
+      done()
+    }
+    function walk() {
+      if (!you || !sprite) return
       // The new slide has not moved yet, so where it stands is its place now without the way the slide still has to go.
       const now = sprite.getBoundingClientRect()
       const way = ((by > 0 ? 1 : -1) * box.width + x) * (sprite.closest('.w-land') ? 1.15 : 1)
@@ -180,15 +197,12 @@ export function play(kit: Kit, lang: Language, steps: Step[], hooks: Hooks): Pla
       story.append(walker)
       walker.animate([{ transform: `translate(${you.left + you.width / 2 - left - now.width / 2}px, ${you.bottom - now.bottom}px) scale(${you.width / now.width})` }, { transform: 'none' }], glide(story))
     }
-    setTimeout(() => {
-      story.querySelectorAll(':scope > .w-was, :scope > .w-leaving').forEach((el) => el.remove())
-      walker?.remove()
-      if (sprite) sprite.style.visibility = ''
-      story.classList.remove('w-moving')
-    }, glide(story).duration + 60)
   }
 
-  player = { move, close, hooks, kind: () => steps[at]!.kind, still }
+  player = { move, close, hooks, kind: () => steps[at]!.kind, first: () => at === 0, still }
+  // The phone's Back goes back one step. One step in the history stands for the whole story, and one left by a reload is used again.
+  if (isOurs(history.state)) history.replaceState({ story: OWNER }, '')
+  else history.pushState({ story: OWNER }, '')
   draw(true)
   return {
     kind: () => steps[at]!.kind,
@@ -256,7 +270,11 @@ function springBack() {
   drag = null
   place(parts, 0)
   const each: [HTMLElement | null, number][] = [[parts.slide, 1], [parts.land, 0.15], [parts.floor, -1], ...parts.hills.map((h): [HTMLElement, number] => [h, -0.45])]
-  for (const [el, n] of each) el?.animate([{ transform: `translateX(${x * n}px)` }, { transform: 'none' }], glide(parts.slide))
+  try {
+    for (const [el, n] of each) el?.animate([{ transform: `translateX(${x * n}px)` }, { transform: 'none' }], glide(parts.slide))
+  } catch {
+    // It is back in place already, only without the spring.
+  }
   const story = parts.slide.closest('.w-story')!
   setTimeout(() => story.classList.remove('w-held'), glide(parts.slide).duration)
 }
@@ -338,6 +356,13 @@ addEventListener('keydown', (e) => {
   if (e.key === 'ArrowRight') player!.move(1)
   if (e.key === 'ArrowLeft') player!.move(-1)
   if (e.key === 'Escape') player!.close()
+})
+const isOurs = (state: unknown) => typeof state === 'object' && state !== null && 'story' in state
+addEventListener('popstate', () => {
+  if (!onStory()) return
+  if (player!.first()) return player!.close(true)
+  player!.move(-1)
+  history.pushState({ story: OWNER }, '')
 })
 // Lets a phone show the pressed look (:active) the moment a finger lands.
 addEventListener('touchstart', () => {}, { passive: true })

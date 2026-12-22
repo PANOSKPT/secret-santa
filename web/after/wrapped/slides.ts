@@ -34,7 +34,7 @@ export function views(kit: Kit, lang: Language, current: () => Story, ballot: Ba
   const say = (title: Html, text = '', lead = '', more?: Html) =>
     html`<div class="w-say"><h1 tabindex="-1">${lead && html`<span class="w-lead">${lead}</span>`}${title}</h1>${text && html`<p>${sentences(text)}</p>`}${more}</div>`
   /** Lines break between sentences before they break inside one. */
-  const sentences = (text: string) => text.split(/(?<=[.!?]) /).map((one, i) => html`${i ? ' ' : ''}<span class="w-sentence">${one}</span>`)
+  const sentences = (text: string) => text.replace(/([.!?]) /g, '$1\n').split('\n').map((one, i) => html`${i ? ' ' : ''}<span class="w-sentence">${one}</span>`)
   const big = (text: string) => html`<span class="w-big">${fit(text)}</span>`
   const tail = (text: string) => html`<span class="w-tail">${text}</span>`
   const land = (inner: Html, floor?: Html) => html`<div class="w-land" aria-hidden="true"><i class="w-flurry"></i>${inner}</div><div class="w-floor">${floor}</div>`

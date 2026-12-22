@@ -56,8 +56,14 @@
 .w-a {
   --L: 6; --M: 4; --S: 3; --T: 2; --P: 4; --g: 5; --tile: 192px; --dur: 420ms;
   --start: .5s; --quick: .35s; --beat: .7s; --long: 1.2s;
-  --spring: linear(0, 0.19 5%, 0.416 10%, 0.634 15%, 0.816 20%, 0.95 25%, 1.038 30%, 1.086 35%, 1.102 40%, 1.098 45%, 1.082 50%, 1.061 55%, 1.039 60%, 1.021 65%, 1.007 70%, 0.998 75%, 0.993 80%, 0.99 85%, 0.99 90%, 0.992 95%, 1);
-  --glide: linear(0, 0.282 5%, 0.518 10%, 0.7 15%, 0.834 20%, 0.924 25%, 0.982 30%, 1.015 35%, 1.031 40%, 1.036 45%, 1.034 50%, 1.029 55%, 1.023 60%, 1.017 65%, 1.012 70%, 1.008 75%, 1.005 80%, 1.002 85%, 1.001 90%, 1 95%, 1);
+  /* Phones before iOS 17.2 cannot read linear(): they get these, close to the same curves. */
+  --spring: cubic-bezier(.3, 1.45, .55, 1); --glide: cubic-bezier(.22, 1, .36, 1.04);
+}
+@supports (animation-timing-function: linear(0, 1)) {
+  .w-a {
+    --spring: linear(0, 0.19 5%, 0.416 10%, 0.634 15%, 0.816 20%, 0.95 25%, 1.038 30%, 1.086 35%, 1.102 40%, 1.098 45%, 1.082 50%, 1.061 55%, 1.039 60%, 1.021 65%, 1.007 70%, 0.998 75%, 0.993 80%, 0.99 85%, 0.99 90%, 0.992 95%, 1);
+    --glide: linear(0, 0.282 5%, 0.518 10%, 0.7 15%, 0.834 20%, 0.924 25%, 0.982 30%, 1.015 35%, 1.031 40%, 1.036 45%, 1.034 50%, 1.029 55%, 1.023 60%, 1.017 65%, 1.012 70%, 1.008 75%, 1.005 80%, 1.002 85%, 1.001 90%, 1 95%, 1);
+  }
 }
 .w-a.w-s-animals { --M: 3; }
 .w-a .w-L { --s: var(--L); } .w-a .w-M { --s: var(--M); } .w-a .w-S { --s: var(--S); } .w-a .w-T { --s: var(--T); } .w-a .w-P { --s: var(--P); }
@@ -373,7 +379,7 @@
 /* Phones: these scenes size themselves from the room the words leave them, not from the window's height.
    Each step asks for the height its art and labels really take, so nothing meets at any size in between.
    design/part-two/sweep.mjs checks every slide on every size. */
-@media not ((min-width: 1000px) and (min-height: 556px)) {
+@media (max-width: 999.98px), (max-height: 555.98px) {
   /* The animals: --front is the room of the two cats, --row of one row above them, and what is left over is shared between the rows. */
   .w-a.w-s-animals .w-land > * { --M: 2; --T: 1; --front: 119px; --row: 77px; --spare: max(0px, 100cqh - var(--front) - 2 * var(--row)); }
   .w-a.w-s-animals .w-T .w-tag { padding: 1px 5px 2px; font-size: 13px; letter-spacing: -.01em; }
@@ -458,7 +464,7 @@
 .w-a .w-sharing .w-frame { --p: min(var(--most), tan(atan2(100cqh - 16px, 960px))); }
 @media (min-width: 1000px) and (min-height: 556px) { .w-a .w-sharing .w-eject { --most: .56; align-self: stretch; align-content: center; } }
 /* On phones the title keeps to one line and the gaps are small, so the picture gets the room. */
-@media not ((min-width: 1000px) and (min-height: 556px)) {
+@media (max-width: 999.98px), (max-height: 555.98px) {
   .w-a .w-sharing { gap: 10px; padding-bottom: 26px; } .w-a .w-sharing .w-eject { --most: .56; }
   .w-a .w-sharing h1 { font-size: min(7.9vw, 34px); white-space: nowrap; } :lang(el) .w-a .w-sharing h1 { font-size: min(7.2vw, 31px); }
   .w-a .w-sharing .w-say p { margin-top: 4px; font-size: min(4.1vw, 17px); }
