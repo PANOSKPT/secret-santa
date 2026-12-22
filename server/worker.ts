@@ -6,7 +6,8 @@ import { Refusal, Visit, type Env, type Login } from './supabase.ts'
 
 type Body = Record<string, any>
 type Handler = (visit: Visit, body: Body, env: Env, site: URL) => Promise<unknown>
-type Me = { id: string; isAdmin: boolean }
+type Me = { id: string; isAdmin: boolean; step: Step | null }
+type Step = 'drawn' | 'gifts' | 'wrapped'
 type DrawState = { draw: number | null; people: string[]; rules: Rules; matches: Match[] }
 
 const googleKeys = createRemoteJWKSet(new URL('https://www.googleapis.com/oauth2/v3/certs'))
@@ -60,7 +61,11 @@ const routes: Record<string, Handler> = {
     await visit.auth('logout?scope=local', undefined, { authorization })
   },
 
-  'GET /api/me': whoIs,
+  /** Only someone whose draw has moved on is told where their page is. */
+  async 'GET /api/me'(visit) {
+    const { step, ...me } = await whoIs(visit)
+    return step === 'gifts' || step === 'wrapped' ? { ...me, page: `/api/${step}/page.js` } : me
+  },
 
   async 'PATCH /api/me'(visit, { name, animal, language }) {
     return visit.asMember('update_me', { p_name: name, p_animal: animal, p_language: language })
@@ -88,8 +93,18 @@ const routes: Record<string, Handler> = {
     refuseIf(await visit.asMember('save_guess', { p_guess: id }), 409)
   },
 
-  async 'GET /api/admin'(visit) {
-    return visit.asServer('admin_overview')
+  async 'GET /api/admin'(visit, _, env) {
+    const { step, answered, people_now, ...overview } = await visit.asServer<Record<string, unknown>>('admin_overview_and_step')
+    return step ? { ...overview, settled: step !== 'drawn', page: '/api/admin/page.js', steps: { step, answered, people: people_now, ready: env.WRAPPED_READY === 'yes' } } : overview
+  },
+
+  async 'GET /api/admin/page.js'(_, __, env) {
+    return new Script(env.PAGES.steps)
+  },
+
+  async 'POST /api/admin/step'(visit, { from, to }, env) {
+    if (to === 'wrapped' && env.WRAPPED_READY !== 'yes') throw new Refusal(409, 'not-ready')
+    refuseIf(await visit.asServer('set_step', { p_from: from, p_to: to }), 409)
   },
 
   async 'POST /api/admin/approve'(visit, { id }) {
@@ -116,6 +131,9 @@ const routes: Record<string, Handler> = {
   async 'POST /api/admin/draw'(visit, { people, redraw }, env, site) {
     const seen = await visit.asServer<DrawState>('draw_state')
     if (seen.draw !== null && redraw !== true) throw new Refusal(409, 'already-drawn')
+    // The database refuses this too. Here the admin's page learns why.
+    const { step } = await visit.asServer<{ step: Step | null }>('admin_overview_and_step')
+    if (step && step !== 'drawn') throw new Refusal(409, 'draw-changed')
     if (!Array.isArray(people) || !people.every((id) => seen.people.includes(id))) {
       throw new Refusal(400, 'not-approved')
     }
@@ -132,6 +150,35 @@ const routes: Record<string, Handler> = {
   async 'GET /api/admin/reveal'(visit) {
     return (await visit.asServer<DrawState>('draw_state')).matches
   },
+}
+
+/** For friends in the draw, in one step only. To anyone else, and at any other time, these answer like an address that does not exist. */
+const lockedRoutes: Record<string, { step: Step; run: Handler }> = {
+  'GET /api/gifts/page.js': { step: 'gifts', run: async (_, __, env) => new Script(env.PAGES.gifts) },
+  'GET /api/gifts': { step: 'gifts', run: (visit) => visit.asMember('my_answers') },
+  'POST /api/gifts': {
+    step: 'gifts',
+    async run(visit, { got, thanks }) {
+      const problem = await visit.asMember<string | null>('save_answers', { p_got: got, p_thanks: thanks })
+      refuseIf(problem, problem === 'not-found' ? 404 : 400)
+    },
+  },
+  'GET /api/wrapped/page.js': { step: 'wrapped', run: async (_, __, env) => new Script(env.PAGES.wrapped) },
+  'GET /api/wrapped': { step: 'wrapped', run: (visit) => visit.asMember('my_story') },
+  'POST /api/wrapped/vote': {
+    step: 'wrapped',
+    async run(visit, { id }) {
+      refuseIf(await visit.asMember('save_vote', { p_gift_of: id }), 409)
+    },
+  },
+}
+
+/** A page's code, which the site's own files say nothing about. */
+class Script {
+  readonly code: string
+  constructor(code: string) {
+    this.code = code
+  }
 }
 
 export default {
@@ -165,6 +212,10 @@ async function handle(request: Request, visit: Visit, env: Env) {
   if (pathname.startsWith('/api/admin') && !(await whoIs(visit)).isAdmin) throw new Refusal(403, 'not-allowed')
 
   const route = `${request.method} ${pathname}`
+  // Decided before the body is read, and without renewing the login, so nothing about the answer gives the address away.
+  if (Object.hasOwn(lockedRoutes, route) && (await visit.ifLoggedIn<Step>('my_step')) === lockedRoutes[route]!.step) {
+    return lockedRoutes[route]!.run(visit, await readBody(request), env, site)
+  }
   if (!Object.hasOwn(routes, route)) throw new Refusal(404, 'not-found')
   return routes[route]!(visit, await readBody(request), env, site)
 }
@@ -182,6 +233,12 @@ async function readBody(request: Request): Promise<Body> {
 function respond(visit: Visit, status: number, body: unknown) {
   const headers = new Headers({ 'cache-control': 'no-store' })
   for (const cookie of visit.setCookies) headers.append('set-cookie', cookie)
+  if (body instanceof Script) {
+    headers.set('content-type', 'text/javascript; charset=utf-8')
+    headers.set('cache-control', 'private, no-store')
+    headers.set('x-content-type-options', 'nosniff')
+    return new Response(body.code, { status, headers })
+  }
   return body === undefined
     ? new Response(null, { status: 204, headers })
     : Response.json(body, { status, headers })
@@ -192,7 +249,7 @@ function refuseIf(problem: string | null, status: number) {
 }
 
 async function whoIs(visit: Visit): Promise<Me> {
-  const me = await visit.asMember<Me | null>('me')
+  const me = await visit.asMember<Me | null>('me_and_step')
   if (me) return me
   visit.forgetLogin()
   throw new Refusal(401, 'logged-out')

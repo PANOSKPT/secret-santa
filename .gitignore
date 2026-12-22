@@ -2,6 +2,7 @@ node_modules/
 PRIVATE.md
 docs/design-refs/
 dist/
+built/
 .env*
 .dev.vars*
 !.dev.vars.example

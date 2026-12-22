@@ -7,6 +7,10 @@ export type Env = {
   TURNSTILE_SECRET_KEY: string
   ADMIN_EMAIL: string
   RESEND_KEY: string
+  /** 'yes' once the story at the end is finished. Until then the admin cannot open it. */
+  WRAPPED_READY: string
+  /** The code of the pages that come later, from scripts/build-pages.ts. They are never in dist, where anyone could fetch them. */
+  PAGES: { gifts: string; wrapped: string; steps: string }
   VISITOR_LIMIT: { limit(visitor: { key: string }): Promise<{ success: boolean }> }
 }
 
@@ -78,17 +82,25 @@ export class Visit {
 
   /** A database function run with the visitor's own login. */
   async asMember<T>(name: string, args: object = {}): Promise<T> {
-    const call = () =>
-      this.rpc(name, args, {
-        apikey: this.env.SUPABASE_PUBLISHABLE_KEY,
-        authorization: `Bearer ${this.cookie('access')}`,
-      })
-    let response = this.cookie('access') ? await call() : undefined
+    let response = this.cookie('access') ? await this.memberCall(name, args) : undefined
     if (!response || response.status === 401) {
       await this.refreshLogin()
-      response = await call()
+      response = await this.memberCall(name, args)
     }
     return result(name, response)
+  }
+
+  /** The same for someone whose login works right now, and null for anyone else. It changes no cookies. */
+  async ifLoggedIn<T>(name: string): Promise<T | null> {
+    const response = this.cookie('access') ? await this.memberCall(name, {}) : undefined
+    return response && response.status !== 401 ? result(name, response) : null
+  }
+
+  private memberCall(name: string, args: object) {
+    return this.rpc(name, args, {
+      apikey: this.env.SUPABASE_PUBLISHABLE_KEY,
+      authorization: `Bearer ${this.cookie('access')}`,
+    })
   }
 
   private async refreshLogin() {

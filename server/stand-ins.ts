@@ -17,6 +17,8 @@ export const env = {
   TURNSTILE_SECRET_KEY: 'turnstile_test',
   ADMIN_EMAIL: 'Ada@example.com',
   RESEND_KEY: 're_test',
+  WRAPPED_READY: 'yes',
+  PAGES: { gifts: '// gifts', wrapped: '// wrapped', steps: '// steps' },
   VISITOR_LIMIT: { limit: async ({ key }: { key: string }) => ({ success: key !== visitors.tooFast }) },
 }
 
@@ -229,7 +231,8 @@ export class Phone {
       else this.cookies.set(name!, value!)
     }
     const text = await response.text()
-    return { status: response.status, body: text && JSON.parse(text), setCookies }
+    const isJson = response.headers.get('content-type')?.includes('json')
+    return { status: response.status, body: isJson ? JSON.parse(text) : text, setCookies }
   }
 
   tryPassword(password: string) {

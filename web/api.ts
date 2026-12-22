@@ -12,6 +12,8 @@ export type Me = Match & {
   isAdmin: boolean
   language: Language
   match: 'sealed' | 'opened' | null
+  /** Where the script of their page is, when the server has one for them. */
+  page?: string
 }
 
 /** Something to tell the person. The code is the server's, when it came from there. */

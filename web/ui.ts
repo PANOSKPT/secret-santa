@@ -56,9 +56,10 @@ export function show(name: string, draw: () => Html, { keep, after }: Options = 
 
 /** The same screen in the language the page has now. What was typed or picked stays. */
 export function redraw() {
-  const before = [...app.querySelectorAll('input')]
+  const fields = () => [...app.querySelectorAll<HTMLInputElement>('input, textarea')]
+  const before = fields()
   redrawScreen()
-  app.querySelectorAll('input').forEach((input, i) => {
+  fields().forEach((input, i) => {
     input.value = before[i]!.value
     input.checked = before[i]!.checked
     if (input.checked) input.dispatchEvent(new Event('change', { bubbles: true }))
@@ -149,7 +150,7 @@ actions.close = () => dialog.close()
 
 /* Pieces of the snow stage. The look is in design/a/style.css. */
 
-type Mood = 'idle' | 'excited' | 'sleepy' | 'sad' | 'idle still' | 'sad still'
+export type Mood = 'idle' | 'excited' | 'sleepy' | 'sad' | 'idle still' | 'sad still'
 const skies = {
   sky: '#7cc8ff',
   coral: '#ff8d7d',

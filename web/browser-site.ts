@@ -3,11 +3,12 @@ import { createServer } from 'node:http'
 import { extname } from 'node:path'
 import puppeteer, { type Page } from 'puppeteer-core'
 import { Phone } from '../server/stand-ins.ts'
+import { pages } from '../built/pages.js'
 import worker from '../server/worker.ts'
 import { news } from './news.ts'
 
 // Serves dist the way Cloudflare does, with the real Worker in front of the stand-ins for Supabase and Google.
-const env = {
+export const env = {
   SITE: 'https://santa.example',
   SUPABASE_URL: 'https://project.supabase.example',
   SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test',
@@ -16,6 +17,8 @@ const env = {
   TURNSTILE_SECRET_KEY: 'turnstile_test',
   ADMIN_EMAIL: 'Ada@example.com',
   RESEND_KEY: 're_test',
+  WRAPPED_READY: 'yes',
+  PAGES: pages,
   VISITOR_LIMIT: { limit: async () => ({ success: true }) },
 }
 
@@ -49,7 +52,7 @@ const server = createServer(async (request, response) => {
     headers.set('cf-connecting-ip', '203.0.113.7')
     const body = chunks.length ? Buffer.concat(chunks) : undefined
     const reply = await worker.fetch(new Request(url, { method: request.method, headers, body }), env, { waitUntil() {} })
-    response.writeHead(reply.status, { 'content-type': 'application/json', 'set-cookie': reply.headers.getSetCookie() })
+    response.writeHead(reply.status, { 'content-type': reply.headers.get('content-type') ?? 'application/json', 'set-cookie': reply.headers.getSetCookie() })
     return response.end(await reply.text())
   }
   // Like Cloudflare, /privacy is privacy.html, and an address with no file gets the site.

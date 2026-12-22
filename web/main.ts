@@ -1,6 +1,7 @@
 import { animals, api, Problem, type Animal, type GuessList, type Match, type Me, type Opened } from './api.ts'
 import { news, sharePath, today, type News } from './news.ts'
 import { humanToken, isInAppBrowser, showGoogleButton, startHumanCheck } from './outside.ts'
+import * as ui from './ui.ts'
 import {
   actions,
   ask,
@@ -256,6 +257,7 @@ async function saveGuess(button: HTMLElement) {
   try {
     await api('POST /api/guess', { id })
   } catch (error) {
+    if (error instanceof Problem && error.code === 'guesses-closed') return void (await stillHere())
     // They left while the list was open, so it is out of date.
     if (!(error instanceof Problem) || error.code !== 'not-in-draw') throw error
     return guessScreen(await api<GuessList>('GET /api/guess'), error)
@@ -408,8 +410,31 @@ function home() {
   if (!me) isInAppBrowser() ? inAppScreen() : passwordScreen()
   else if (!me.animal) profileScreen(me)
   else if (me.status === 'pending') approvalScreen(me)
+  else if (me.page) return openPage(me.page)
   else if (!me.match) waitingScreen()
   else curtainScreen(me)
+}
+
+const brokenScreen = (problem: Problem) =>
+  show('broken', () => scene('coral', html`${head(words().didntWork, problem.text)}${stage(sprite('penguin', 'sad'))}
+    <div class="snow"><button class="btn" data-do="start">${words().tryAgain}</button>${languageSwitch()}</div>`))
+
+/** A page that is not in these files. The server hands out its script, with its own words and styles. */
+async function openPage(path: string) {
+  try {
+    const { open } = await import(/* @vite-ignore */ path)
+    await open({ ...ui, api, language, stillHere, offerNews })
+  } catch (error) {
+    brokenScreen(error instanceof Problem ? error : new Problem('offline'))
+  }
+}
+
+async function stillHere() {
+  const before = state.me?.page
+  setMe(await api<Me>('GET /api/me'))
+  if (state.me!.page === before) return true
+  await home()
+  return false
 }
 
 async function refresh() {
@@ -425,7 +450,7 @@ async function refresh() {
   // Something the person did meanwhile is newer than this answer.
   if (isBusy() || state.me !== before || JSON.stringify(now) === JSON.stringify(before)) return
   setMe(now)
-  if (!now || ['approval', 'waiting', 'curtain', 'match', 'guess'].includes(currentScreen()!)) home()
+  if (!now || ['approval', 'waiting', 'curtain', 'match', 'guess'].includes(currentScreen()!) || (currentScreen() === 'page' && now.page !== before.page)) home()
 }
 setInterval(() => {
   if (!document.hidden && ['approval', 'waiting'].includes(currentScreen()!)) refresh()
@@ -439,8 +464,7 @@ async function start() {
     setMe(await api<Me>('GET /api/me'))
   } catch (error) {
     if ((error as Problem).code !== 'logged-out') {
-      return show('broken', () => scene('coral', html`${head(words().didntWork, (error as Problem).text)}${stage(sprite('penguin', 'sad'))}
-        <div class="snow"><button class="btn" data-do="start">${words().tryAgain}</button>${languageSwitch()}</div>`))
+      return brokenScreen(error as Problem)
     }
   }
   const linked = shared
@@ -549,7 +573,7 @@ Object.assign(actions, {
       careful: true,
       mood: 'sad',
       title: words().deleteTitle,
-      text: state.me!.match ? words().deleteTextAfterDraw : words().deleteText,
+      text: state.me!.match && !state.me!.page ? words().deleteTextAfterDraw : words().deleteText,
       yes: words().deleteAccount,
       no: words().keepAccount,
       async run() {

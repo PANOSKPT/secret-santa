@@ -1,10 +1,11 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "secret-santa",
-  "main": "server/worker.ts",
+  "main": "server/live.ts",
   "compatibility_date": "2026-12-01",
   "routes": [{ "pattern": "santa.mphkamelathos.gr", "custom_domain": true }],
-  "vars": { "SITE": "https://santa.mphkamelathos.gr" },
+  // WRAPPED_READY stays "no" until the slides are finished. Until then the admin cannot open them.
+  "vars": { "SITE": "https://santa.mphkamelathos.gr", "WRAPPED_READY": "no" },
   "triggers": { "crons": ["0 8 * * *"] },
   "workers_dev": false,
   "preview_urls": false,

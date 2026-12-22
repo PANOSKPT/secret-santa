@@ -1,6 +1,9 @@
 import { draw, type Problem as DrawProblem, type Rules } from '../src/draw.ts'
 import { adminWords as words } from './admin-words.ts'
 import { api, Problem, type Match, type Me } from './api.ts'
+import type { Steps } from './after/steps.ts'
+import * as ui from './ui.ts'
+import { language } from './words.ts'
 import {
   actions,
   ask,
@@ -23,10 +26,12 @@ import {
 
 type Person = Me & { email: string; notEmailed: boolean }
 type Rule = { a: string; b: string; type: 'block' | 'force' }
-type Overview = { people: Person[]; rules: Rule[]; draw: { drawnAt: string; needsRedraw: boolean } | null }
+type Overview = { people: Person[]; rules: Rule[]; draw: { drawnAt: string; needsRedraw: boolean } | null; page?: string; steps?: Steps; settled?: boolean }
 type Tab = 'people' | 'draw' | 'more'
 
 let data: Overview
+/** Part of the draw page, which only the admin can fetch. */
+let more: typeof import('./after/steps.ts') | undefined
 /** Who sits out of the draw being prepared. */
 let out = new Set<string>()
 
@@ -60,6 +65,11 @@ const pages: Record<Tab, (message?: Html) => void> = {
 
   draw(message) {
     if (!data.draw) return chooser(message)
+    const own = more?.drawPage({ ...ui, api, language, stillHere: async () => true, offerNews() {} }, () => data.steps!, async () => {
+      state.me = await api<Me>('GET /api/me')
+      await open('draw')
+    })
+    if (own && 'body' in own) return page('draw', 'orange', own.title, sprite('bear', 'excited'), message, own.body)
     const people = inDraw()
     const opened = people.filter((p) => p.match === 'opened').length
     const notEmailed = people.filter((p) => p.notEmailed).length
@@ -68,7 +78,7 @@ const pages: Record<Tab, (message?: Html) => void> = {
       <section><h2>${words().opened(opened, people.length)}</h2><div class="meter" aria-hidden="true">${people.map((_, i) => html`<i class="${i < opened && 'on'}"></i>`)}</div></section>
       <ul class="rows">${people.map((p) => html`<li>${face(p.animal)}<p class="who">${p.name}<small>${p.match === 'opened' ? words().hasOpened : words().notOpened}${p.notEmailed && ` · ${words().noEmail}`}</small></p>
         ${p.match === 'opened' && html`<span class="arrow">${icon('check')}</span>`}</li>`)}</ul>
-      <button class="btn plain" data-do="chooseAgain">${words().drawAgain}</button>`)
+      ${own?.button}<button class="btn plain" data-do="chooseAgain">${words().drawAgain}</button>`)
   },
 
   more(message) {
@@ -157,6 +167,7 @@ async function startDraw() {
 
 async function load() {
   data = await api<Overview>('GET /api/admin')
+  more = data.page ? await import(/* @vite-ignore */ data.page) : undefined
 }
 async function open(tab: Tab, message?: string) {
   await load()
@@ -190,7 +201,7 @@ Object.assign(actions, {
       mood: 'sad',
       animal,
       title: words().removeTitle(name),
-      text: data.draw ? words().removeTextAfterDraw : words().removeText,
+      text: data.draw && !data.settled ? words().removeTextAfterDraw : words().removeText,
       yes: words().remove,
       no: words().keepThem,
       async run() {
