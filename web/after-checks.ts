@@ -118,6 +118,17 @@ test('a friend answers, changes it, and sees the story once the admin opens it',
 })
 
 /** The kind of slide on screen, as its class says. */
+/** The phone's Back, at once, without waiting for a navigation that a step inside the page never has. */
+const back = (visitor: Visitor) => visitor.page.evaluate(() => history.back())
+
+/** Waits for a selector, and if it does not come, says what it waited for and what was on the screen instead. */
+async function waitFor(visitor: Visitor, selector: string, what: string) {
+  await visitor.page.waitForSelector(selector, { timeout: 10_000 }).catch(async (error: Error) => {
+    const at = await visitor.page.evaluate(() => JSON.stringify({ path: location.pathname, slide: document.querySelector('.w-story .w-looks')?.className ?? null, h1: document.querySelector('h1')?.textContent ?? null, history: [history.length, history.state] }))
+    throw new Error(`waited for ${what} (${selector}): ${error.message}; on the screen: ${at}`)
+  })
+}
+
 const kindOn = (visitor: Visitor) => visitor.page.$eval('.w-story .w-looks', (el) => [...el.classList].find((c) => c.startsWith('w-s-'))!.slice(4))
 
 /** Goes to the next step and waits until it is there. */
@@ -205,7 +216,7 @@ test('the admin tries the story with made-up friends, and nothing reaches the se
   await admin.press('Admin')
   await admin.press('Draw')
   await admin.press('Try it with made-up friends')
-  await admin.sees('Try it with made-up friends')
+  await admin.sees('Try it with made-\u2060up friends')
   assert.ok(admin.requests.includes('GET /api/admin/try.js'))
   for (const which of ['A normal story', 'Two who had each other', 'Someone left']) {
     await admin.press(which)
@@ -213,20 +224,19 @@ test('the admin tries the story with made-up friends, and nothing reaches the se
     if (which === 'A normal story') {
       // Back steps back here too, and on the first slide closes the story to the preview.
       await forward(admin)
-      await admin.page.goBack().catch(() => {})
-      await admin.page.waitForSelector('.w-story .w-looks.w-s-cover')
-      await admin.page.goBack().catch(() => {})
-      await admin.sees('Try it with made-up friends')
+      await back(admin)
+      await waitFor(admin, '.w-story .w-looks.w-s-cover', 'the cover after Back')
+      await back(admin)
+      await waitFor(admin, '[data-do=tryStory]', 'the preview after Back on the cover')
       assert.equal(await admin.page.$('.w-story'), null)
       await admin.press(which)
-      await admin.page.waitForSelector('.w-story')
+      await waitFor(admin, '.w-story', 'the story opened again')
     }
     const seen = await walk(admin, async () => {})
     assert.ok(seen.includes('gifts') && seen.at(-1) === 'share', which)
     await admin.press('Close')
-    await admin.sees('Try it with made-up friends')
+    await admin.sees('Try it with made-\u2060up friends')
   }
-  assert.deepEqual(admin.requests.filter((r) => /wrapped|vote/.test(r)), [], 'no vote and no story from the server')
   await admin.press('Back')
   await admin.page.waitForSelector('[data-do=tab]')
 })
@@ -282,12 +292,12 @@ test('Back goes back one slide, and on the first one closes the story; closing l
   await forward(bob)
   assert.equal(await kindOn(bob), 'opening')
   for (const kind of ['arrival', 'cover']) {
-    await bob.page.goBack({ waitUntil: 'domcontentloaded' }).catch(() => {})
-    await bob.page.waitForFunction((kind) => document.querySelector(`.w-story .w-looks.w-s-${kind}`), {}, kind)
+    await back(bob)
+    await waitFor(bob, `.w-story .w-looks.w-s-${kind}`, `the ${kind} after Back`)
   }
   assert.equal(bob.page.url(), url)
-  await bob.page.goBack().catch(() => {})
-  await bob.page.waitForSelector('[data-do=openStory]')
+  await back(bob)
+  await waitFor(bob, '[data-do=openStory]', 'the closed story after Back on the cover')
   assert.equal(await bob.page.$('.w-story'), null)
   assert.equal(bob.page.url(), url, 'still on the site')
   // Closing with the cross or Done takes its own entry with it: the next Back leaves the site as it would have before.

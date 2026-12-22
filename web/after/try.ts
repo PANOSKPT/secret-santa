@@ -6,7 +6,7 @@ import { tell } from './wrapped/tell.ts'
 
 const words = {
   en: {
-    title: 'Try it with made-up friends',
+    title: 'Try it with made-\u2060up friends', // the word joiner keeps made-up on one line
     text: 'The real slides, with friends who don’t exist. A vote here stays on this phone.',
     normal: 'A normal story', each: 'Two who had each other', left: 'Someone left',
     back: 'Back',
