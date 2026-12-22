@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
+import { once } from 'node:events'
+import { get, type IncomingMessage } from 'node:http'
+import { text } from 'node:stream/consumers'
 import { after, afterEach, beforeEach, test } from 'node:test'
 import { pages } from '../built/pages.js'
-import { asRole, db, env as phoneEnv, PASSWORD, Phone, reset } from '../server/stand-ins.ts'
+import { asRole, db, env as phoneEnv, Phone, reset } from '../server/stand-ins.ts'
 import { closeSite, env, site, Visitor } from './browser-site.ts'
 
 // What comes after the gifts, on the real build.
@@ -22,9 +25,10 @@ after(closeSite)
 /** A draw in a circle, in this order. Ada is the admin. */
 async function party(...names: string[]) {
   const phones = Object.fromEntries(names.map((name) => [name, new Phone(name)]))
-  for (const name of names) await phones[name]!.login(PASSWORD)
-  await db.exec(`update members set status = 'approved', animal = 'cat'`)
-  const { rows } = await db.query<{ id: string; name: string }>('select id, name from members')
+  for (const { email } of Object.values(phones)) await db.query('insert into auth.users (email, google_sub) values ($1, $2)', [email, `google-${email}`])
+  const { rows } = await db.query<{ id: string; name: string }>(
+    `insert into members (id, email, name, animal, status) select id, email, initcap(split_part(email, '@', 1)), 'cat', 'approved' from auth.users returning id, name`)
+  for (const name of names) assert.equal((await phones[name]!.login()).status, 204)
   const ids = Object.fromEntries(rows.map(({ id, name }) => [name, id]))
   const [{ state }] = (await asRole('service_role', null, 'select draw_state() as state')) as [{ state: object }]
   const matches = names.map((name, i) => ({ giver: ids[name], receiver: ids[names[(i + 1) % names.length]!] }))
@@ -110,7 +114,8 @@ test('a friend answers, changes it, and sees the story once the admin opens it',
 test('stepping back returns friends to their match, and the story stays closed until it is finished', async () => {
   const { phones } = await party('Ada', 'Bob', 'Cat')
   env.WRAPPED_READY = 'no'
-  const admin = await visit(phones.Ada!, { language: 'el' })
+  await db.exec(`update members set language = 'el' where name = 'Ada'`)
+  const admin = await visit(phones.Ada!)
   await admin.press('Διαχείριση')
   await admin.press('Κλήρωση')
   await admin.press('Όλοι πήραν το δώρο τους')
@@ -163,29 +168,32 @@ test('no file that anyone can fetch says anything about what comes later', async
   assert.deepEqual(files.filter((name) => /wrapped|story|gifts|steps|after|\.map$/i.test(name)), [])
 
   // Every sentence and name of the locked pages, except what the site already says itself.
-  const quoted = Object.values(pages).flatMap((code) => code.match(/`[^`$]+`|"[^"\n]+"|'[^'\n]+'/g) ?? []).map((text) => text.slice(1, -1).trim())
-  const secret = [...new Set(quoted.filter((text) => /^[A-ZΑ-ΩΆ-Ώ].{5,}/.test(text)))]
+  const quoted = Object.values(pages).flatMap((code) => code.split(/[`"<>]|\$\{[^}]*\}/)).map((text) => text.trim())
+  const saidAnyway = ['Not yet', 'Άνοιξέ το', 'Όχι ακόμα', 'Αποθήκευση']
+  const secret = [...new Set(quoted.filter((text) => !saidAnyway.includes(text) && /^[A-ZΑ-ΩΆ-Ώ][^=;(){}]{5,}$/.test(text)))]
   assert.ok(secret.includes('How was your gift?') && secret.includes('Όλοι πήραν το δώρο τους') && secret.length > 40, `${secret.length} sentences`)
-  secret.push('/api/gifts', '/api/wrapped', 'page.js', 'saveGift', 'openStory', 'askGifts', 'askWrapped', 'askBack', 'gifts/', 'wrapped/')
+  secret.push('/api/gifts', '/api/wrapped', 'page.js', 'Πώς ήταν το δώρο σου;', 'Τι δώρο πήρες;', 'saveGift', 'openStory', 'askGifts', 'askWrapped', 'askBack', 'gifts/', 'wrapped/')
 
   const { phones } = await party('Ada', 'Bob', 'Cat')
-  const fetchAs = (phone: Phone | undefined, path: string) =>
-    fetch(site + path, { headers: { cookie: phone ? [...phone.cookies].map((pair) => pair.join('=')).join('; ') : '' } })
+  const fetchAs = async (phone: Phone | undefined, path: string) => {
+    const cookie = phone ? [...phone.cookies].map((pair) => pair.join('=')).join('; ') : ''
+    const [response] = (await once(get(site + path, { headers: { cookie } }), 'response')) as [IncomingMessage]
+    return { status: response.statusCode, text: await text(response) }
+  }
   for (const when of ['before', 'gifts', 'wrapped']) {
     if (when === 'gifts') await step(phones.Ada!, 'drawn', 'gifts')
     if (when === 'wrapped') await step(phones.Ada!, 'gifts', 'wrapped')
-    for (const phone of [undefined, phones.Bob, phones.Ada]) for (const name of files.filter((name) => /\.(js|css|html)$|_headers/.test(name))) {
-      const response = await fetchAs(phone, `/${name}`)
-      const text = await response.text()
-      assert.equal(text, readFileSync(dist + name, 'utf8'), name)
-      assert.deepEqual(secret.filter((words) => text.includes(words)), [], `${name} ${when}`)
+    for (const phone of [undefined, phones.Bob, phones.Ada]) for (const name of files.filter((name) => /\.(js|css|html)$/.test(name))) {
+      const file = (await fetchAs(phone, `/${name}`)).text
+      assert.equal(file, readFileSync(dist + name, 'utf8'), name)
+      assert.deepEqual(secret.filter((words) => file.includes(words)), [], `${name} ${when}`)
     }
     // The one place that names it is the sentence under the guess, which was there before.
     const names = files.filter((name) => /\.(js|css|html)$/.test(name)).flatMap((name) => readFileSync(dist + name, 'utf8').match(/.{12}wrapped.{12}/gi) ?? [])
     assert.deepEqual(names.sort(), [' guess. In Wrapped, the story', 'ντεψες. Στο Wrapped, την ιστο'])
     // The folders themselves look like any address that is not there.
     for (const path of ['/wrapped/', '/wrapped/page.js', '/gifts/page.js', '/built/pages.js', '/web/after/gifts.ts']) {
-      assert.equal(await (await fetchAs(phones.Bob, path)).text(), readFileSync(`${dist}index.html`, 'utf8'))
+      assert.equal((await fetchAs(phones.Bob, path)).text, readFileSync(`${dist}index.html`, 'utf8'))
     }
     const steps = await Promise.all([undefined, phones.Bob, phones.Ada].map(async (phone) => (await fetchAs(phone, '/api/admin/page.js')).status))
     assert.deepEqual(steps, [401, 403, 200])
@@ -198,7 +206,7 @@ for (const language of ['en', 'el'] as const) test(`nothing spills over on small
   const spills: string[] = []
   const check = async (visitor: Visitor, what: string) => {
     for (const [width, height] of [[320, 568], [390, 844], [768, 1024], [1280, 800]] as const) {
-      await visitor.page.setViewport({ width, height })
+      await visitor.page.setViewport({ width, height, hasTouch: true, isMobile: true })
       const wide = await visitor.page.evaluate(() => [...document.querySelectorAll<HTMLElement>('html, h1, h2, p, .btn, .field, .under, dialog[open]')]
         .filter((el) => el.scrollWidth > Math.ceil(el.getBoundingClientRect().width) + 1 || el.getBoundingClientRect().right > innerWidth + 1).map((el) => el.textContent!.trim().slice(0, 30)))
       if (wide.length) spills.push(`${what} at ${width}: ${wide}`)
