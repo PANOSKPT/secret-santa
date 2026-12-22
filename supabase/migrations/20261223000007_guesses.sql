@@ -1,6 +1,16 @@
 -- Who each friend thinks has them. It only adds things: no existing table's rows, function or rule changes,
 -- so the site that is online before the deploy keeps working.
 
+-- A new draw starts the guesses again. This comes first, so the update locks draws before matches, like a redraw does.
+create function public.clear_guesses() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  delete from public.guesses where draw_id = old.id;
+  return null;
+end $$;
+create trigger redrawn after update on public.draws
+for each row when (old.is_current and not new.is_current) execute function public.clear_guesses();
+
 create table public.guesses (
   draw_id bigint,
   member_id uuid,
@@ -14,15 +24,13 @@ alter table public.guesses enable row level security;
 -- Nobody reads the table itself, not even our server. The functions below show each person only their own guess.
 revoke all on public.guesses from anon, authenticated, service_role;
 
--- A new draw starts the guesses again.
-create function public.clear_guesses() returns trigger
-language plpgsql security definer set search_path = '' as $$
-begin
-  delete from public.guesses where draw_id = old.id;
-  return null;
-end $$;
-create trigger redrawn after update on public.draws
-for each row when (old.is_current and not new.is_current) execute function public.clear_guesses();
+-- Everyone the draw was made for. Someone can lose their match when another person leaves, and their email row stays.
+create function public.people_in_draw(p_draw bigint) returns setof uuid
+language sql stable set search_path = '' as $$
+  select giver from public.matches where draw_id = p_draw
+  union select receiver from public.matches where draw_id = p_draw
+  union select member_id from public.emails where draw_id = p_draw and type in ('match-ready', 'match-changed')
+$$;
 
 -- Called with the member's own login. They act only on auth.uid().
 
@@ -43,8 +51,7 @@ language sql stable security definer set search_path = '' as $$
     'people', (
       select jsonb_agg(jsonb_build_object('id', id, 'name', name, 'animal', animal) order by lower(name), id)
       from public.members
-      where id <> mine.giver
-        and exists (select from public.matches where draw_id = mine.draw_id and members.id in (giver, receiver))))
+      where id <> mine.giver and id in (select public.people_in_draw(mine.draw_id))))
   from public.matches mine
   where giver = (select auth.uid()) and draw_id = public.current_draw() and opened_at is not null
 $$;
@@ -61,7 +68,7 @@ begin
   if not exists (select from public.matches where draw_id = this_draw and giver = me and opened_at is not null) then
     return 'no-match';
   end if;
-  if p_guess = me or not exists (select from public.matches where draw_id = this_draw and p_guess in (giver, receiver)) then
+  if not exists (select from public.people_in_draw(this_draw) p where p = p_guess and p <> me) then
     return 'not-in-draw';
   end if;
   insert into public.guesses (draw_id, member_id, guess) values (this_draw, me, p_guess)
@@ -69,6 +76,6 @@ begin
   return null;
 end $$;
 
-revoke execute on function public.clear_guesses(), public.open_match_and_guess(), public.guess_list(), public.save_guess(uuid)
+revoke execute on function public.clear_guesses(), public.people_in_draw(bigint), public.open_match_and_guess(), public.guess_list(), public.save_guess(uuid)
   from public, anon, authenticated, service_role;
 grant execute on function public.open_match_and_guess(), public.guess_list(), public.save_guess(uuid) to authenticated;

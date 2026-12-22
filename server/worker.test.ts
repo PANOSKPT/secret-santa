@@ -580,7 +580,20 @@ test('someone who leaves takes along their guess and every guess of them, and th
   await says(stayed.send('POST /api/guess', { id: ids.Bob }), 409, 'not-in-draw')
 })
 
-test('guesses, a redraw and someone leaving at the same moment leave no old guess', async () => {
+test('someone who loses their match when another person leaves stays in the list', async () => {
+  const { phones, ids, startDraw } = await group(5)
+  await passes(startDraw())
+  await db.exec(`delete from matches; insert into matches (draw_id, giver, receiver, opened_at)
+    select current_draw(), g::uuid, r::uuid, now() from (values ('${ids.Ada}', '${ids.Cat}'), ('${ids.Cat}', '${ids.Ada}'), ('${ids.Bob}', '${ids.Dan}'), ('${ids.Dan}', '${ids.Eve}'), ('${ids.Eve}', '${ids.Bob}')) m (g, r)`)
+  await db.exec(`delete from auth.users where id = '${ids.Ada}'`)
+  assert.equal(await count(`matches where '${ids.Cat}' in (giver, receiver)`), 0)
+  const bob = phones[1]!
+  assert.deepEqual(names(await bob.send('GET /api/guess')), ['Cat', 'Dan', 'Eve'])
+  assert.equal((await bob.send('POST /api/guess', { id: ids.Cat })).status, 204)
+})
+
+// The stand-in runs these one after another, so this checks the order, not the locks.
+test('guesses mixed with a redraw and someone leaving leave no old guess', async () => {
   const { phones, ids, startDraw } = await group(6)
   await passes(startDraw())
   for (const phone of phones) await phone.send('POST /api/match')

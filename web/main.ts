@@ -261,7 +261,7 @@ async function saveGuess(button: HTMLElement) {
     return guessScreen(await api<GuessList>('GET /api/guess'), error)
   }
   if (opened) opened.guess = guessable.find((person) => person.id === id)!
-  backToMatch()
+  if (currentScreen() === 'guess') backToMatch()
 }
 
 function curtainScreen(me: Me) {

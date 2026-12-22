@@ -663,6 +663,7 @@ test('with a mouse or keyboard the curtain opens without swiping', async () => {
   await drag('left')
   await ben.sees(await matchOf('Ben'))
   await keyboard.press('Tab')
+  await keyboard.press('Tab')
   await keyboard.press('Enter')
   await ben.sees('Your match is ready')
   await keyboard.press('Tab')
