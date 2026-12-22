@@ -31,7 +31,7 @@ export type Story = {
 export type Figure = Person | null
 export type Placed = { who: Figure; x: number; y: number; px: number; py: number; back: boolean }
 /** Everyone together. Rows that would not fit show some of them, and `hidden` says how many more there are. */
-export type Crowd = { placed: Placed[]; hidden: number; many: boolean; sign: { x: number; px: number } | null }
+export type Crowd = { placed: Placed[]; hidden: number; many: boolean; sign: { x: number; y: number; px: number; py: number } | null }
 export type Stat = { kind: 'arrival'; rank: number } | { kind: 'opening'; seconds: number } | { kind: 'animal'; animal: Animal; count: number }
 
 export type Slide =
@@ -151,13 +151,19 @@ export function crowd(me: Person, others: Figure[], scene: 'cover' | 'ending'): 
   const order: Figure[] = [...shown]
   order.splice(you, 0, me)
   const { front: f, back: b } = ROWS[scene]
-  // On a phone the sign stands at the right end, as wide as an animal, so that row keeps left of it. A wide window has room for it as one more place.
-  const back = (i: number) =>
-    many ? { x: spread(behind - 1, 39, b.step, i, 70), px: spread(behind, b.pcenter, b.pstep, i, 90) } : { x: spread(behind, b.center, b.step, i), px: spread(behind, b.pcenter, b.pstep, i) }
+  // On a phone the sign stands at the right end of the back row, as wide as an animal, so that row keeps left of it. In a wide window
+  // it takes one more place: at the end of the back row on the cover, and at the end of the front row at the end, where the back row stands closer.
+  const inFront = many && scene === 'ending'
+  const back = (i: number) => ({
+    x: many ? spread(behind - 1, 39, b.step, i, 70) : spread(behind, b.center, b.step, i),
+    px: spread(behind - Number(inFront), b.pcenter, b.pstep, i, many ? 90 : 92),
+  })
+  const ahead = (i: number) => spread(front + Number(inFront), f.pcenter, f.pstep, i)
   const placed = order.map((who, i) => i >= front
     ? { who, back: true, ...back(i - front), y: b.y, py: b.py }
-    : { who, back: false, x: spread(front, f.center, f.step, i), px: spread(front, f.pcenter, f.pstep, i), y: f.y, py: f.py })
-  return { placed, hidden, many: n >= CROWD_SMALL, sign: many ? { x: 90, px: back(behind - 1).px } : null }
+    : { who, back: false, x: spread(front, f.center, f.step, i), px: ahead(i), y: f.y, py: f.py })
+  const sign = !many ? null : inFront ? { x: 90, y: b.y, px: ahead(front), py: f.py } : { x: 90, y: b.y, px: back(behind - 1).px, py: b.py }
+  return { placed, hidden, many: n >= CROWD_SMALL, sign }
 }
 
 /** The gifts to vote on, in the server's order, with the counts once you have voted. */

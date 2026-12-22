@@ -97,7 +97,8 @@ test('groups from 3 to 30 stand in two rows, all of them or with a sign for the 
       for (const p of c.placed) for (const x of [p.x, p.px]) assert.ok(x >= 8 && x <= 92, `${x} stays off the edge`)
       // The sign for the rest has the last place of the back row to itself.
       assert.equal(c.sign !== null, c.hidden > 0)
-      if (c.sign) for (const x of ['x', 'px'] as const) assert.ok(c.placed.filter((p) => p.back).every((p) => p[x] < c.sign![x] - 5) && c.sign[x] <= 90)
+      if (c.sign) for (const x of ['x', 'px'] as const) assert.ok(c.placed.filter((p) => p.back).every((p) => p[x] < c.sign![x] - 5) && c.sign[x] <= 92)
+      if (c.sign) assert.ok(c.placed.every((p) => p.px !== c.sign!.px || p.py !== c.sign!.py), 'nobody stands on the sign')
     }
     assert.equal(drawn(story({ total: n, arrived: ['p0'] }, group)).includes('w-more'), n > CROWD_MOST, `the +N sign in a group of ${n}`)
   }

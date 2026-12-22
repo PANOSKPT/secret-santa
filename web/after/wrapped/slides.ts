@@ -57,7 +57,7 @@ export function views(kit: Kit, lang: Language, current: () => Story, ballot: Ba
     html`${[...placed].sort((a, b) => Number(b.back) - Number(a.back)).map(({ who, x, y, px, py, back: behind }) => {
       const isYou = who?.id === you?.id
       return actor(who, { x, y, pc: [px, py], ...(behind ? back : front), ...(isYou ? mine : {}), you: isYou })
-    })}${more && sign(w.more(hidden), more.x, placed.find((p) => p.back)!.y, 'w-little w-more', more.px)}`
+    })}${more && html`<div class="w-sign w-little w-more" style="${spot(more.x, more.y, [more.px, more.py], [more.px, more.py])}"><b>${w.more(hidden)}</b><i></i></div>`}`
 
   /* Cover: everyone is there. The moment: your animal jumps. */
   const cover = ({ total, crowd }: Extract<Slide, { kind: 'cover' }>): View => ({
@@ -114,7 +114,9 @@ export function views(kit: Kit, lang: Language, current: () => Story, ballot: Ba
         ${hill(66, 20, 30)}${hill(38, 110, 30)}
         ${rest.map(({ animal: kind, count: n, who }, i) => {
           const [x, y, row] = phone[i]!
-          return actor(who, { x, y, pc: wide[i], size: 'T', act: row, tag: w.count(kind, n) })
+          const label = w.count(kind, n)
+          // A long name of a kind, such as owls in Greek, is a little smaller in a wide window, so it stays clear of the edge and its neighbours.
+          return actor(who, { x, y, pc: wide[i], size: 'T', act: row, tag: label.length > 12 ? html`<span class="w-longer">${label}</span>` : label })
         })}
         ${other
           ? html`${actor(you!, { x: 28, pc: [42, 0], mood: 'idle w-cheer', act: 'w-five', tag: w.you, you: true })}${actor(other, { x: 72, pc: [58, 0], mood: 'idle w-cheer', act: 'w-five w-other', tag: short(other.name) })}
@@ -135,7 +137,7 @@ export function views(kit: Kit, lang: Language, current: () => Story, ballot: Ba
     return {
       color: 'orange',
       more: santa ? '' : 'w-gone-santa',
-      inner: html`${say(html`<span class="w-answer"><span>${fit(name(santa))}</span></span>`, w.rightCount(count.right, count.all), w.santaWas)}${land(html`
+      inner: html`${say(html`<span class="w-answer ${name(santa).length > 16 && 'w-long'}"><span>${fit(name(santa))}</span></span>`, w.rightCount(count.right, count.all), w.santaWas)}${land(html`
         ${hill(56, 30, 45, 10)}${tree(20, 54, [8, 43], [8, 10])}${tree(84, 54, [92, 43], [94, 10])}${side}
         <div class="w-surprise" style="--x:${x}"><span class="w-burst">${burst}</span><span class="w-out">${figure(santa, 'idle w-cheer')}</span>${raw(art.box())}</div>
         <div class="w-cap" style="--x:${x}">${raw(art.lid())}</div>`)}`,
