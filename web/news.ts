@@ -23,6 +23,7 @@ export type News = {
 export const news: News[] = [
   {
     id: 'who-has-you',
+    date: '2026-12-22',
     animals: ['bear', 'penguin', 'cat'],
     en: {
       title: 'Who has you?',
