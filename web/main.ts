@@ -1,4 +1,4 @@
-import { animals, api, Problem, type Animal, type Match, type Me } from './api.ts'
+import { animals, api, Problem, type Animal, type GuessList, type Match, type Me, type Opened } from './api.ts'
 import { news, sharePath, type News } from './news.ts'
 import { humanToken, isInAppBrowser, showGoogleButton, startHumanCheck } from './outside.ts'
 import {
@@ -6,6 +6,7 @@ import {
   ask,
   bar,
   currentScreen,
+  face,
   head,
   html,
   icon,
@@ -212,14 +213,55 @@ const waitingScreen = () =>
 
 /* The match. It is fetched when the curtain opens and is in the page only while it is showing. */
 
-const matchScene = (title: Html, animal: Animal | null) => scene('yellow', html`${bar()}
+const matchScene = (title: Html, animal: Animal | null, guess?: Html) => scene('yellow', html`${bar()}
   <div class="sky">${title}</div>${stage(html`${sprite(animal, 'excited')}<i class="prop"></i>`)}
-  <div class="snow"><button class="btn" data-do="home">${words().hideIt}</button></div>`)
+  <div class="snow">${guess}<button class="btn" data-do="home">${words().hideIt}</button></div>`)
 
-function matchScreen({ name, animal }: Match) {
+/** Only while the match or the list of guesses is showing. Going home forgets it. */
+let opened: Opened | undefined
+let guessable: GuessList['people'] = []
+
+const guessButton = ({ guess }: Opened) => html`<button type="button" class="guess" data-do="pickGuess">
+  ${guess ? face(guess.animal) : html`<span class="face unknown">${icon('question', 27)}</span>`}
+  <span class="who">${guess && html`<small>${words().yourGuess}</small>`}${guess ? guess.name : words().whoHasYou}</span>
+  <span class="tag">${guess ? words().changeGuess : words().takeGuess}</span></button>`
+
+function matchScreen(match: Opened) {
+  opened = match
+  const { name, animal } = match
   const longestWord = Math.max(...name.split(/[\s-]/).map((word) => word.length))
   show('match', () => matchScene(html`<h1 tabindex="-1" class="name ${name.length > 8 && 'long'}" style="--letters:${longestWord + 1}">
-    <span class="lead">${words().buyingFor}</span>${name}</h1>`, animal), { after: () => setTimeout(() => currentScreen() === 'match' && offerNews(), NEWS_AFTER_MATCH_MS) })
+    <span class="lead">${words().buyingFor}</span>${name}</h1>`, animal, guessButton(match)), { after: () => setTimeout(() => currentScreen() === 'match' && offerNews(), NEWS_AFTER_MATCH_MS) })
+}
+
+/** Everyone else in the draw, and which one they picked. */
+function guessScreen({ guess, people }: GuessList, problem?: Problem) {
+  guessable = people
+  show('guess', () => scene('yellow', html`<div class="bar"><button class="round" data-do="backToMatch" aria-label="${words().back}">${icon('back')}</button></div>
+    <div class="top"><h1 tabindex="-1">${words().whoHasYou}</h1></div>
+    <div class="snow"><p>${words().guessText}</p>${problem && problemBox(problem.text)}<ul class="cast-list" role="list">${people.map(({ id, name, animal }, i) => html`<li>
+      <button type="button" data-do="guess" data-id="${id}" aria-pressed="${id === guess ? 'true' : 'false'}">
+      ${animal ? sprite(animal, id === guess ? 'excited' : 'idle', ['', 'late', 'later'][i % 3]) : html`<i class="sprite" aria-hidden="true"></i>`}<span>${name}</span></button></li>`)}</ul></div>`, 'long'))
+}
+
+/** The match again, with the focus on the guess they came from. */
+function backToMatch() {
+  if (!opened) return home()
+  matchScreen(opened)
+  document.querySelector<HTMLElement>('.guess')!.focus({ preventScroll: true })
+}
+
+async function saveGuess(button: HTMLElement) {
+  const { id } = button.dataset
+  try {
+    await api('POST /api/guess', { id })
+  } catch (error) {
+    // They left while the list was open, so it is out of date.
+    if (!(error instanceof Problem) || error.code !== 'not-in-draw') throw error
+    return guessScreen(await api<GuessList>('GET /api/guess'), error)
+  }
+  if (opened) opened.guess = guessable.find((person) => person.id === id)!
+  backToMatch()
 }
 
 function curtainScreen(me: Me) {
@@ -261,7 +303,7 @@ async function openCurtain() {
   const slideMs = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 380
   curtain.style.transform = 'translateY(-105%)'
   try {
-    const [match] = await Promise.all([api<Match>('POST /api/match'), new Promise((done) => setTimeout(done, slideMs))])
+    const [match] = await Promise.all([api<Opened>('POST /api/match'), new Promise((done) => setTimeout(done, slideMs))])
     state.me = { ...state.me!, match: 'opened' }
     matchScreen(match)
   } catch (error) {
@@ -359,6 +401,8 @@ newsCard.addEventListener('click', ({ target }) => target === newsCard && newsCa
 /* Which page is next, and keeping it up to date */
 
 function home() {
+  opened = undefined
+  guessable = []
   const { me } = state
   if (!me) isInAppBrowser() ? inAppScreen() : passwordScreen()
   else if (!me.animal) profileScreen(me)
@@ -380,7 +424,7 @@ async function refresh() {
   // Something the person did meanwhile is newer than this answer.
   if (isBusy() || state.me !== before || JSON.stringify(now) === JSON.stringify(before)) return
   setMe(now)
-  if (!now || ['approval', 'waiting', 'curtain', 'match'].includes(currentScreen()!)) home()
+  if (!now || ['approval', 'waiting', 'curtain', 'match', 'guess'].includes(currentScreen()!)) home()
 }
 setInterval(() => {
   if (!document.hidden && ['approval', 'waiting'].includes(currentScreen()!)) refresh()
@@ -413,6 +457,9 @@ Object.assign(actions, {
   google: () => googleScreen(),
   newHere: () => passwordScreen(),
   open: openCurtain,
+  pickGuess: async () => guessScreen(await api<GuessList>('GET /api/guess')),
+  guess: saveGuess,
+  backToMatch,
 
   async password(form: HTMLElement) {
     const typed = textIn(form, 'password')

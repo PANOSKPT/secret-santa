@@ -13,7 +13,7 @@ The owner is the admin and runs the draw. Some friends will not be in the room, 
 
 ## Status
 
-Last updated 2026-12-20.
+Last updated 2026-12-22.
 
 - [x] GitHub repo, public since 2026-12-17 with a cleaned history. The older, private one is `secret-santa-private`
 - [x] Plan written
@@ -34,6 +34,7 @@ On 2026-12-18 the admin changes from the day before, the three new animals and t
 Online since 2026-12-18: a What's new card, which friends see once per phone on their home screen and can open again from Settings. Its entries are in `web/news.ts`. `scripts/announce.ts` emails the newest one to every member, see `server/README.md`.
 Online since 2026-12-18: Settings → What's new opens an Updates page («Νέα») that lists every entry in `web/news.ts` as cards, newest first, in one centered column on PC.
 Online since 2026-12-18: each update has a share link (`/updates/<id>`, Greek `/el/updates/<id>`) with its own link preview, and a Share button on its card. `design/share.ts` draws the previews and an Instagram story.
+**Built on 2026-12-22, not online yet:** the guess. After opening their match, a friend guesses who has them. It needs migration `20261223000007_guesses.sql`, which only adds things and goes in before the deploy. Its news entry is dated 2026-12-23. If it goes online another day, change that id and draw its pictures again.
 **The real draw has happened** (the owner confirmed it on 2026-12-19). The matches are real: never clear or redraw them unless the owner asks.
 The public Google client ID and Turnstile site key are in `web/config.ts`.
 To update the site, see "Updating the site" below.

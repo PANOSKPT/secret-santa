@@ -73,9 +73,19 @@ const routes: Record<string, Handler> = {
   },
 
   async 'POST /api/match'(visit) {
-    const match = await visit.asMember('open_match')
+    const match = await visit.asMember('open_match_and_guess')
     if (!match) throw new Refusal(404, 'no-match')
     return match
+  },
+
+  async 'GET /api/guess'(visit) {
+    const list = await visit.asMember('guess_list')
+    if (!list) throw new Refusal(404, 'no-match')
+    return list
+  },
+
+  async 'POST /api/guess'(visit, { id }) {
+    refuseIf(await visit.asMember('save_guess', { p_guess: id }), 409)
   },
 
   async 'GET /api/admin'(visit) {

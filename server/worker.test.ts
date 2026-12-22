@@ -277,7 +277,7 @@ test('a member asking the database directly gets their own row and match, and no
   const [opened] = await asBob('select open_match() as match')
   assert.deepEqual(opened!.match, { name: Object.keys(ids).find((name) => ids[name] === mine.receiver), animal: null })
 
-  for (const table of ['pair_rules', 'draws', 'emails', 'settings', 'join_passes', 'password_tries', 'unsent_emails']) {
+  for (const table of ['pair_rules', 'draws', 'emails', 'settings', 'join_passes', 'password_tries', 'unsent_emails', 'guesses']) {
     await assert.rejects(asBob(`select * from ${table}`), /permission denied/, table)
   }
   for (const change of [
@@ -298,7 +298,7 @@ test('a member asking the database directly gets their own row and match, and no
 test('someone who is not logged in gets nothing from the database', async () => {
   await group(3)
   const { rows } = await db.query<{ name: string }>(`select relname as name from pg_class where relnamespace = 'public'::regnamespace and relkind in ('r', 'v')`)
-  assert.equal(rows.length, 9)
+  assert.equal(rows.length, 10)
   for (const { name } of rows) await assert.rejects(asRole('anon', null, `select * from ${name}`), /permission denied/, name)
   const views = await db.query(`select from pg_class where relkind = 'v' and relnamespace = 'public'::regnamespace and reloptions @> '{security_invoker=on}'`)
   assert.equal(views.rows.length, 1)
@@ -308,7 +308,7 @@ test('someone who is not logged in gets nothing from the database', async () => 
       [role],
     )).rows.map((row) => row.name)
   assert.deepEqual(await callableBy('anon'), [])
-  assert.deepEqual(await callableBy('authenticated'), ['current_draw', 'me', 'open_match', 'update_me'])
+  assert.deepEqual(await callableBy('authenticated'), ['current_draw', 'guess_list', 'me', 'open_match', 'open_match_and_guess', 'save_guess', 'update_me'])
 })
 
 const ADMIN_ROUTES = [
@@ -474,6 +474,155 @@ test('a draw of 30 people takes under 1 second', async () => {
   const took = performance.now() - start
   assert.ok(took < 1000, `${took} ms`)
   assert.equal((await reveal(admin)).length, 30)
+})
+
+// The guess
+
+const names = (list: { body: any }) => list.body.people.map((p: { name: string }) => p.name)
+
+test('a friend guesses after opening their match, changes it, and sees it again later', async () => {
+  const { phones, ids, startDraw } = await group(4)
+  const bob = phones[1]!
+  await says(bob.send('GET /api/guess'), 404, 'no-match')
+  await passes(startDraw())
+  await says(bob.send('GET /api/guess'), 404, 'no-match')
+  await says(bob.send('POST /api/guess', { id: ids.Cat }), 409, 'no-match')
+
+  assert.equal((await bob.send('POST /api/match')).body.guess, null)
+  await bob.send('PATCH /api/me', { animal: 'cat' })
+  const list = await bob.send('GET /api/guess')
+  assert.deepEqual(list.body, { guess: null, people: ['Ada', 'Cat', 'Dan'].map((name) => ({ id: ids[name], name, animal: null })) })
+  for (const name of ['Cat', 'Dan']) {
+    const reply = await bob.send('POST /api/guess', { id: ids[name] })
+    assert.deepEqual([reply.status, reply.body], [204, ''], 'the same answer for every guess, right or wrong')
+    assert.equal((await bob.send('GET /api/guess')).body.guess, ids[name])
+    assert.deepEqual((await bob.send('POST /api/match')).body.guess, { name, animal: null })
+  }
+  assert.equal(await count('guesses'), 1)
+})
+
+test('a guess can only be someone else in the draw, by someone in the draw', async () => {
+  const { admin, phones, ids, startDraw } = await group(5)
+  await passes(startDraw({ people: ['Ada', 'Bob', 'Cat', 'Dan'].map((name) => ids[name]) }))
+  const [, bob, , , eve] = phones as [Phone, Phone, Phone, Phone, Phone]
+  await bob.send('POST /api/match')
+  assert.deepEqual(names(await bob.send('GET /api/guess')), ['Ada', 'Cat', 'Dan'])
+  for (const id of [ids.Bob, ids.Eve, crypto.randomUUID(), undefined]) await says(bob.send('POST /api/guess', { id }), 409, 'not-in-draw')
+  await says(bob.send('POST /api/guess', { id: 'Cat' }), 400, 'bad-request')
+  await says(eve.send('GET /api/guess'), 404, 'no-match')
+  await says(eve.send('POST /api/guess', { id: ids.Bob }), 409, 'no-match')
+  await says(new Phone('Zoe').send('GET /api/guess'), 401, 'logged-out')
+  await says(bob.send('POST /api/guess', { id: ids.Cat }, 'https://elsewhere.example'), 403, 'bad-origin')
+  assert.equal(await count('guesses'), 0)
+  assert.doesNotMatch(JSON.stringify(await overview(admin)), /guess/)
+})
+
+test('nobody can read or change anyone else\'s guess, or learn whether theirs is right', async () => {
+  const { admin, phones, ids, startDraw } = await group(4)
+  await passes(startDraw())
+  for (const phone of phones) await phone.send('POST /api/match')
+  const matches = await reveal(admin)
+  const santaOf = (id: string) => matches.find((m) => m.receiver === id)!.giver
+  const [, bob, cat] = phones as [Phone, Phone, Phone]
+  await passes(cat.send('POST /api/guess', { id: ids.Dan }))
+
+  const answers = []
+  for (const id of Object.values(ids).filter((id) => id !== ids.Bob).sort((a) => (a === santaOf(ids.Bob!) ? -1 : 1))) {
+    answers.push([await bob.send('POST /api/guess', { id }), Object.keys((await bob.send('POST /api/match')).body), Object.keys((await bob.send('GET /api/guess')).body)])
+  }
+  assert.deepEqual(answers[0], answers[1], 'the right guess gets the same answer as a wrong one')
+
+  const asBob = (sql: string) => asRole('authenticated', ids.Bob!, sql)
+  for (const role of ['anon', 'authenticated', 'service_role']) {
+    for (const sql of ['select * from guesses', 'update guesses set guess = guess', 'delete from guesses']) await assert.rejects(asRole(role, ids.Bob!, sql), /permission denied/, role)
+  }
+  await assert.rejects(asBob(`insert into guesses values (current_draw(), '${ids.Cat}', '${ids.Ada}')`), /permission denied/)
+  await assert.rejects(asBob('select clear_guesses()'), /permission denied/)
+  assert.deepEqual((await asBob('select giver from matches')).map((row) => row.giver), [ids.Bob])
+  const [mine] = await asBob('select guess_list() list, open_match_and_guess() match')
+  assert.deepEqual(Object.keys(mine!.list).sort(), ['guess', 'people'])
+  assert.doesNotMatch(JSON.stringify(mine), /receiver|giver|@example/)
+  assert.equal((await cat.send('GET /api/guess')).body.guess, ids.Dan, 'the other guess is untouched')
+})
+
+test('a redraw clears every guess, and nobody guesses again before opening the new match', async () => {
+  const { phones, ids, startDraw } = await group(4)
+  await passes(startDraw())
+  const bob = phones[1]!
+  await bob.send('POST /api/match')
+  await passes(bob.send('POST /api/guess', { id: ids.Cat }))
+  await passes(startDraw({ redraw: true }))
+  assert.equal(await count('guesses'), 0)
+  await says(bob.send('GET /api/guess'), 404, 'no-match')
+  await says(bob.send('POST /api/guess', { id: ids.Cat }), 409, 'no-match')
+  assert.equal((await bob.send('POST /api/match')).body.guess, null)
+})
+
+test('someone who leaves takes along their guess and every guess of them, and the repair still works', async () => {
+  const { admin, phones, ids, startDraw } = await group(5)
+  await passes(startDraw())
+  for (const phone of phones) await phone.send('POST /api/match')
+  const guess = (name: string, of: string) => passes(phones[NAMES.indexOf(name)]!.send('POST /api/guess', { id: ids[of] }))
+  await guess('Ada', 'Bob')
+  await guess('Bob', 'Cat')
+  await guess('Cat', 'Dan')
+  await guess('Dan', 'Bob')
+  const before = await reveal(admin)
+  const giver = before.find((m) => m.receiver === ids.Bob)!.giver
+  const receiver = before.find((m) => m.giver === ids.Bob)!.receiver
+
+  await passes(phones[1]!.send('DELETE /api/me'))
+  assert.deepEqual(await reveal(admin), before.filter((m) => m.giver !== ids.Bob).map((m) => (m.giver === giver ? { giver, receiver } : m)))
+  const { rows } = await db.query('select member_id, guess from public.guesses')
+  assert.deepEqual(rows, [{ member_id: ids.Cat, guess: ids.Dan }])
+  const stayed = phones.find((phone) => phone.name !== 'Bob' && ids[phone.name] !== giver)!
+  assert.ok(!names(await stayed.send('GET /api/guess')).includes('Bob'))
+  await says(stayed.send('POST /api/guess', { id: ids.Bob }), 409, 'not-in-draw')
+})
+
+test('guesses, a redraw and someone leaving at the same moment leave no old guess', async () => {
+  const { phones, ids, startDraw } = await group(6)
+  await passes(startDraw())
+  for (const phone of phones) await phone.send('POST /api/match')
+  const stay = phones.filter((phone) => phone.name !== 'Bob')
+  await Promise.all([
+    ...stay.map((phone) => phone.send('POST /api/guess', { id: ids.Bob })),
+    startDraw({ people: stay.map((phone) => ids[phone.name]), redraw: true }),
+    phones[1]!.send('DELETE /api/me'),
+    ...stay.map((phone, i) => phone.send('POST /api/guess', { id: ids[stay[(i + 1) % stay.length]!.name] })),
+  ])
+  assert.equal(await count('guesses where draw_id <> public.current_draw()'), 0)
+})
+
+test('the update to guesses changes nothing that is there, and the site before it keeps working', async () => {
+  const file = '20261223000007_guesses.sql'
+  const live = await newDatabase(file)
+  await live.exec(`
+    insert into auth.users (email) select 'friend' || n || '@x' from generate_series(1, 6) n;
+    insert into public.members (id, email, name, animal, status, is_admin)
+      select id, email, email, 'cat', 'approved', email = 'friend1@x' from auth.users;
+    insert into public.pair_rules (a, b, type) select min(id::text)::uuid, max(id::text)::uuid, 'block' from auth.users;
+    insert into public.draws (is_current) values (false), (true);
+    with ordered as (select id, row_number() over (order by email) n from auth.users)
+    insert into public.matches (draw_id, giver, receiver, opened_at)
+      select d.id, a.id, b.id, now() - a.n * interval '1 hour 1 second'
+      from public.draws d, ordered a join ordered b on b.n = a.n % 6 + 1;
+    insert into public.emails (draw_id, member_id, type, version, status)
+      select draw_id, giver, 'match-ready', 1, 'sent' from public.matches;
+  `)
+  const tables = ['auth.users', ...['members', 'pair_rules', 'draws', 'matches', 'emails', 'settings', 'join_passes', 'password_tries'].map((t) => `public.${t}`)]
+  const contents = async () => Object.fromEntries(await Promise.all(tables.map(async (table) =>
+    [table, (await live.query<{ hash: string }>(`select count(*) || ' ' || coalesce(md5(string_agg(t::text, '|' order by t::text)), '') as hash from ${table} t`)).rows[0]!.hash])))
+  const functions = async () => (await live.query<{ code: string }>(
+    `select pg_get_functiondef(oid) || coalesce(proacl::text, '') as code from pg_proc where pronamespace = 'public'::regnamespace order by oid`)).rows.map((row) => row.code)
+  const [before, oldFunctions] = [await contents(), await functions()]
+  assert.match(before['public.matches']!, /^12 /)
+
+  await live.exec(readFileSync(new URL(`../supabase/migrations/${file}`, import.meta.url), 'utf8'))
+  assert.deepEqual(await contents(), before)
+  // The worker that is online now calls only these. They are the same, so it works before the deploy and after going back.
+  assert.deepEqual((await functions()).slice(0, oldFunctions.length), oldFunctions)
+  assert.equal((await live.query('select from public.guesses')).rows.length, 0)
 })
 
 // Leaving

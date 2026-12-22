@@ -20,6 +20,20 @@ export type News = {
 
 export const news: News[] = [
   {
+    id: '2026-12-23',
+    animals: ['bear', 'penguin', 'cat'],
+    en: {
+      title: 'Who has you?',
+      text: 'Open your match and guess who is buying your gift. Only you will see your guess, and you can change it until the gifts are given.',
+      link: 'Take a guess',
+    },
+    el: {
+      title: 'Ώρα να μαντέψεις',
+      text: 'Άνοιξε το χαρτάκι σου και μάντεψε ποιο άτομο σου παίρνει δώρο. Μόνο εσύ θα βλέπεις τι μάντεψες, και το αλλάζεις μέχρι να δοθούν τα δώρα.',
+      link: 'Μάντεψε',
+    },
+  },
+  {
     id: '2026-12-18',
     animals: ['fox', 'owl', 'bunny'],
     action: { do: 'newAnimal', en: 'Pick a new animal', el: 'Διάλεξε νέο ζωάκι' },

@@ -3,6 +3,9 @@ import { words, type Language } from './words.ts'
 export const animals = ['cat', 'reindeer', 'penguin', 'bear', 'fox', 'owl', 'bunny'] as const
 export type Animal = (typeof animals)[number]
 export type Match = { name: string; animal: Animal | null }
+/** Who they guessed has them, once they have. */
+export type Opened = Match & { guess: Match | null }
+export type GuessList = { guess: string | null; people: (Match & { id: string })[] }
 export type Me = Match & {
   id: string
   status: 'pending' | 'approved'

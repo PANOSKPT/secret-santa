@@ -75,6 +75,16 @@ h1 .lead { display: block; font: 600 20px/1.3 var(--text); letter-spacing: 0; ma
 .animals input:checked ~ span { background: var(--ink); color: #fff; }
 .animals input:focus-visible ~ span { outline: 3px solid var(--ink); outline-offset: 2px; }
 
+/* the guess under the match, and the list to pick from */
+.guess { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 68px; padding: 9px 12px; border: var(--line); border-radius: 24px; background: #fff; text-align: left; }
+.guess .tag { flex: none; padding: 5px 12px; border-radius: 16px; background: var(--ink); color: #fff; font-size: 15px; font-weight: 700; }
+.face.unknown { display: grid; place-items: center; background: var(--sky); }
+.cast-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 0; margin: 0 -12px; }
+.cast-list button { display: flex; flex-direction: column; align-items: center; width: 100%; height: 100%; padding: 0; border: 0; background: none; }
+.cast-list .sprite { --s: 2; }
+.cast-list span { max-width: 100%; padding: 3px 8px; border: 2px solid transparent; border-radius: 12px; font-size: 15px; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+.cast-list [aria-pressed=true] span { background: var(--ink); color: #fff; }
+
 /* the curtain you swipe away */
 .curtain { grid-area: 1 / 1; position: relative; z-index: 5; display: grid; margin-bottom: 14px; border-bottom: 4px solid var(--ink); border-radius: 0 0 36px 36px; overflow: hidden; touch-action: none; cursor: grab; transition: transform .4s cubic-bezier(.3, .9, .4, 1); user-select: none; -webkit-user-select: none; }
 .curtain.dragging { transition: none; cursor: grabbing; }
@@ -194,6 +204,9 @@ dialog.news[open]::backdrop { animation: fade .3s steps(3); }
   .long > .top:first-child { margin-top: 32px; } /* no bar above it */
   .long .top h1 { font-size: 60px; }
   .long .top .sprite { --s: 3; }
+  .long > .bar + .top:not(:has(.sprite)) { margin-top: 8px; } /* without an animal the title would slide under the back button */
+  .cast-list { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
+  .cast-list .sprite { --s: 3; }
   .long > .snow > :is(.btn, .problem, .note, p), .columns .btn { max-width: 480px; }
   nav.tabs { justify-content: flex-start; }
   nav.tabs button { flex: none; padding: 0 20px; }
@@ -241,6 +254,8 @@ dialog.news[open]::backdrop { animation: fade .3s steps(3); }
 @media (min-width: 1280px) and (min-height: 700px) { .stage .sprite { --s: 9; } .stage.crowd .sprite { --s: 5; } .stage .prop { --s: 6; } }
 @media (min-width: 1600px) and (min-height: 880px) { .screen:not(.long) { --side: max(28px, 50% - 760px); } .stage .sprite { --s: 12; } .stage.crowd .sprite { --s: 7; } .stage .prop { --s: 8; } .sky p { font-size: 22px; } }
 
+@media (max-width: 380px) { .guess:has(.unknown) .tag { display: none; } } /* the question fills the button by itself */
+@media (max-width: 350px) { .cast-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 380px) { nav.tabs:lang(el) { gap: 0; } nav.tabs:lang(el) button { font-size: 15px; } }
 @media (max-height: 480px) { dialog { max-height: 100dvh; padding-top: 20px; overflow: auto; } dialog .sprite { display: none; } }
 
@@ -251,7 +266,8 @@ dialog.news[open]::backdrop { animation: fade .3s steps(3); }
   .round:hover { box-shadow: 0 0 0 4px #fff; }
   .link:hover { text-decoration-thickness: 4px; }
   .tabs button:not([aria-current]):hover { border-color: var(--ink); }
-  .animals label:hover span { border-color: var(--ink); }
+  .animals label:hover span, .cast-list button:hover span { border-color: var(--ink); }
+  .guess:hover { background: var(--sky); }
   .pick:hover .tip { background: #fff; color: var(--ink); box-shadow: inset 0 0 0 2px var(--ink); }
   .switch:hover .who { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
   .field :hover:is(input, select) { border-width: 4px; padding-left: 17px; }
