@@ -87,6 +87,7 @@ async function check(url: string, sizes: [number, number][]) {
   const seen = (el: Element) => el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && !el.closest('.w-room, .w-most')
   type Box = { el: Element; what: string; left: number; right: number; top: number; bottom: number }
   const found: Found[] = []
+  const placed = new Map<string, string>() // where the gift cards stood before the vote, at each size
   const walked: string[] = []
   // The story's own errors, not those of the folder page around it.
   win.addEventListener('error', (e) => found.push([`PAGE ERROR ${e.message}`, 0, 0, 0, 'load']))
@@ -128,12 +129,73 @@ async function check(url: string, sizes: [number, number][]) {
       // The gifts and a long note scroll, so only their sides count.
       for (const t of texts) if (t.left < -0.5 || t.right > w + 0.5 || (!t.el.closest('.w-bank, .w-bubble') && (t.top < -0.5 || t.bottom > h + 0.5))) say(`text "${t.what.slice(0, 30)}" leaves the screen`)
       // The buttons to go on, go back and close are whole on the screen, and no words of the slide sit under them.
+      const steps: Box[] = []
       for (const button of doc.querySelectorAll('.w-story :is(.w-steps > button, .w-quit)')) {
         if (!seen(button)) continue
         const r = button.getBoundingClientRect()
         const what = button.getAttribute('aria-label') ?? button.textContent!.trim()
         if (r.left < -0.5 || r.right > w + 0.5 || r.top < -0.5 || r.bottom > h + 0.5) say(`button "${what}" leaves the screen`)
         for (const t of texts) if (!t.el.closest('.w-bank, .w-bubble') && cross(r, t)) say(`button "${what}" on text "${t.what.slice(0, 30)}"`)
+        if (button.matches('.w-steps > button')) steps.push({ el: button, what, left: r.left, right: r.right, top: r.top, bottom: r.bottom })
+      }
+      // Back and Next stand in front of nothing of the scene: no label, sign or post, animal, gift or tree.
+      for (const b of steps) for (const el of slide.querySelectorAll(':is(.w-tag, .w-sign, .w-from, .w-bubble, .w-card, .w-pickable em)')) {
+        if (!seen(el)) continue
+        // In the list that scrolls, only the part the list shows.
+        const shown = el.closest('.w-bank')?.getBoundingClientRect()
+        const all = el.getBoundingClientRect()
+        const r = shown ? { left: all.left, right: all.right, top: Math.max(all.top, shown.top), bottom: Math.min(all.bottom, shown.bottom) } : all
+        if (r.bottom <= r.top) continue
+        if (cross(r, b)) say(`button "${b.what}" covers "${(el.textContent!.trim() || el.className).slice(0, 24)}"`)
+      }
+      // The gift cards: a name breaks only when it is wider than its whole card, its colon stays with it, it starts on the card's
+      // first line, and the cards stand exactly where they stood before the vote.
+      if (/gifts(-voted)?$/.test(name)) {
+        const bank = slide.querySelector('.w-bank')!
+        const at = bank.getBoundingClientRect()
+        const cards = [...slide.querySelectorAll('.w-card')]
+        const where = cards.map((card) => { const r = card.getBoundingClientRect(); return [r.left - at.left, r.top - at.top + bank.scrollTop, r.width, r.height].map((n) => Math.round(n)).join(',') }).join(' ')
+        if (name.endsWith('gifts')) placed.set(`${w}x${h}`, where)
+        else if (placed.get(`${w}x${h}`) !== where) say('the gift cards move or change size when the votes land')
+        for (const card of cards) {
+          const small = card.querySelector('small')!
+          const css = win.getComputedStyle(card)
+          const room = card.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight)
+          const text = small.firstChild as Text
+          for (const word of text.data.matchAll(/\S+/g)) {
+            const range = doc.createRange()
+            range.setStart(text, word.index)
+            range.setEnd(text, word.index + word[0].length)
+            const rects = [...range.getClientRects()]
+            const wide = rects.reduce((sum, r) => sum + r.width, 0)
+            if (new Set(rects.map((r) => Math.round(r.top))).size > 1 && wide <= room) say(`the name "${word[0]}" is split`)
+          }
+          const range = doc.createRange()
+          range.selectNodeContents(text)
+          const letters = [...range.getClientRects()]
+          const whole = [...small.getClientRects()]
+          const colon = win.getComputedStyle(small, '::after')
+          // A colon that hangs (position: absolute) stands right after the last letter, and must still be inside the card's border.
+          if (colon.content.includes(':') && colon.position === 'absolute') {
+            if (letters.at(-1)!.right + 0.3 * parseFloat(colon.fontSize) > card.getBoundingClientRect().right - card.clientLeft) say(`the colon after "${text.data}" sticks out of its card`)
+          } else if (colon.content.includes(':') && Math.abs(whole.at(-1)!.top - letters.at(-1)!.top) > 2) say(`the colon after "${text.data}" is alone on a line`)
+          const before = win.getComputedStyle(card, '::before')
+          const top = card.getBoundingClientRect().top + card.clientTop + parseFloat(css.paddingTop) + (before.content === 'none' ? 0 : parseFloat(before.height) || 0)
+          if (letters[0]!.top - top > 0.6 * letters[0]!.height) say(`the name "${text.data}" starts under an empty line`)
+        }
+      }
+      // A hill's snow line runs under the words or beside them, never through them.
+      for (const hill of slide.querySelectorAll(':scope > .w-land > .w-hill')) {
+        if (!seen(hill)) continue
+        const line = hill.getBoundingClientRect().top - parseFloat(win.getComputedStyle(hill, '::before').height)
+        // and it is one line from one side of the screen to the other, with no end standing in the sky.
+        const white = Math.min(hill.getBoundingClientRect().top + 4, h - 1)
+        if ([1, w - 2].some((x) => !doc.elementsFromPoint(x, white).includes(hill))) say('a hill of snow ends before the side of the screen')
+        for (const t of texts) {
+          if (t.el.closest('.w-land, .w-bubble') || t.bottom <= line) continue
+          const y = Math.max(line, t.top) + 1
+          if ([t.left + 2, (t.left + t.right) / 2, t.right - 2].some((x) => doc.elementsFromPoint(x, y).includes(hill))) say(`the snow line goes through the words "${t.what.slice(0, 30)}"`)
+        }
       }
       // The picture to share and its two buttons stand clear of the snow.
       const floor = slide.querySelector(':scope > .w-floor')!
@@ -151,6 +213,12 @@ async function check(url: string, sizes: [number, number][]) {
         const isDrawn = await drawn(art)
         const className = typeof art.className === 'string' ? art.className : (art.className as SVGAnimatedString).baseVal
         const who = className.split(' ').filter((c) => !['sprite', 'idle', 'still', 'late', 'later', 'w-cheer', 'px'].includes(c)).join('.') || art.parentElement!.className
+        for (const b of steps) {
+          if (!cross(box, b)) continue
+          let pixels = 0
+          for (let y = Math.max(box.top, b.top) + 0.5; y < Math.min(box.bottom, b.bottom); y++) for (let x = Math.max(box.left, b.left) + 0.5; x < Math.min(box.right, b.right); x++) if (isDrawn(x, y)) pixels++
+          if (pixels >= 4) say(`${who} behind the button "${b.what}"`, pixels)
+        }
         for (const it of [...labels, ...texts]) {
           if (it.el.contains(art) || !cross(box, it)) continue
           let pixels = 0
