@@ -1,0 +1,482 @@
+/* The story at the end, direction A of design/part-two/wrapped ("the parade"), approved on 2026-12-22.
+   Every class here starts with w-, so nothing here touches the site's own screens. The site's sprite, prop, face, btn, round and icon are used as they are.
+   The demo had a 44 px prototype bar above the story. Here the story is the whole window, so every window height below is 44 px less than in the demo:
+   the same story height gets the same layout. Container queries measure the story itself and are as in the demo. */
+.px { display: block; width: calc(var(--w) * var(--s) * 1px); height: calc(var(--h) * var(--s) * 1px); flex: none; }
+.w-story { --gap: max(20px, 50% - 620px); --s: 2; grid-area: 1 / 1; position: relative; height: 100dvh; min-height: 440px; overflow: clip; isolation: isolate; background: var(--sky); touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.w-story.w-c-night { color: #fff; }
+.w-story h1 { font-size: clamp(34px, 10.4vw, 44px); line-height: .98; }
+.w-story h1 .w-lead { font-size: 19px; margin-bottom: 4px; }
+.w-story .btn { min-height: 56px; }
+.w-slide { position: absolute; inset: 0; isolation: isolate; display: flex; flex-direction: column; background: var(--sky); padding-top: 66px; }
+.w-slide::before { content: ""; position: absolute; inset: 0; z-index: -1; background: url(../../../design/sprites/flakes.png) 0 0 / 256px auto; image-rendering: pixelated; animation: fall 14s steps(64) infinite; }
+.w-leaving { display: contents; }
+.w-c-night .w-slide::before { opacity: .35; }
+.w-floor { position: relative; flex: none; height: calc(92px + env(safe-area-inset-bottom)); background: #fff; }
+.w-floor::before, .w-hill::before { content: ""; position: absolute; left: 0; right: 0; bottom: calc(100% - 1px); height: 20px; background: url(../../../design/sprites/ground.png) 0 0 / 192px 20px repeat-x; image-rendering: pixelated; }
+
+.w-marks { position: absolute; top: 20px; left: var(--gap); right: calc(var(--gap) + 60px); display: flex; gap: 4px; height: 12px; z-index: 5; }
+.w-marks i { flex: 1; border: 2px solid var(--ink); background: #fff; }
+.w-marks i.w-on { background: var(--ink); }
+.w-c-night .w-marks i { border-color: #fff; background: none; }
+.w-c-night .w-marks i.w-on { background: #fff; }
+.w-quit { position: absolute; top: 3px; right: calc(var(--gap) - 4px); z-index: 5; }
+.w-steps { position: absolute; left: var(--gap); right: var(--gap); bottom: calc(16px + env(safe-area-inset-bottom)); display: flex; justify-content: space-between; align-items: center; gap: 12px; z-index: 5; pointer-events: none; }
+.w-steps > button { pointer-events: auto; flex: none; }
+.w-steps .round { width: 56px; height: 56px; }
+.w-steps .w-forward.round { background: var(--ink); color: #fff; }
+.w-two { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .w-two .btn { gap: 8px; padding: 8px 6px; font-size: 17px; }
+@media (max-width: 350px) { .w-two .btn { font-size: 15px; } .w-two .icon { display: none; } }
+.w-tag { padding: 2px 9px 3px; border: 2px solid var(--ink); border-radius: 13px; background: #fff; color: var(--ink); font-size: 14px; font-weight: 700; line-height: 1.25; white-space: nowrap; }
+.prop.snowman { --col: 2; }
+.face .prop { --s: 2; margin: -2px 0 0 -4px; }
+.w-left-tint { --tint: #d7def0; }
+
+.w-still .w-slide::before, .w-still .w-slide *, .w-still .w-slide *::before, .w-still .w-slide *::after { animation: none !important; transition: none !important; }
+/* A cheering animal holds a frame that cheers. */
+.w-still .sprite.excited { background-position-x: calc(-48px * var(--s) * 4); }
+
+
+@media (max-width: 350px), (max-height: 676px) { .w-story h1 { font-size: 32px; } .w-slide { padding-top: 58px; } .w-floor { height: 82px; } .w-steps { bottom: 10px; } .w-story h1 .w-lead { font-size: 17px; } }
+@media (min-width: 640px) and (orientation: landscape) { .w-story h1 { font-size: clamp(34px, min(5vw, 8vh), 76px); } }
+@media (min-width: 1000px) and (min-height: 556px) {
+  .w-story { --gap: max(40px, 50% - 620px); }
+  .w-slide { padding-top: 76px; } .w-floor { height: 116px; } .w-steps { bottom: 26px; }
+  .w-floor::before, .w-hill::before { height: 40px; background-size: 384px 40px; }
+  .w-slide::before { --fall: 512px; background-size: 512px auto; animation-duration: 28s; }
+  .w-tag { font-size: 17px; padding: 3px 12px 4px; border-radius: 16px; }
+}
+@media (hover: hover) { .w-steps .w-forward.round:hover { background: var(--sky); color: var(--ink); } .w-c-night .w-steps .w-forward.round:hover { background: #ffd23f; } }
+
+/* ---- parade.css ---- */
+/* A, the parade. Sizes are whole art pixels: L for the star of a slide, then M, S and T, and P for the pair who had each other.
+   and then only the animals blink and the snow falls. Everything that moves takes its timing from here:
+   --spring for what pops or lands, --glide for what travels, and three lengths, --quick, --beat and --long.
+   Things that travel move on every frame. Only the animals' own drawing frames step. */
+.w-a {
+  --L: 6; --M: 4; --S: 3; --T: 2; --P: 4; --g: 5; --tile: 192px; --dur: 420ms;
+  --start: .5s; --quick: .35s; --beat: .7s; --long: 1.2s;
+  --spring: linear(0, 0.19 5%, 0.416 10%, 0.634 15%, 0.816 20%, 0.95 25%, 1.038 30%, 1.086 35%, 1.102 40%, 1.098 45%, 1.082 50%, 1.061 55%, 1.039 60%, 1.021 65%, 1.007 70%, 0.998 75%, 0.993 80%, 0.99 85%, 0.99 90%, 0.992 95%, 1);
+  --glide: linear(0, 0.282 5%, 0.518 10%, 0.7 15%, 0.834 20%, 0.924 25%, 0.982 30%, 1.015 35%, 1.031 40%, 1.036 45%, 1.034 50%, 1.029 55%, 1.023 60%, 1.017 65%, 1.012 70%, 1.008 75%, 1.005 80%, 1.002 85%, 1.001 90%, 1 95%, 1);
+}
+.w-a.w-s-animals { --M: 3; }
+.w-a .w-L { --s: var(--L); } .w-a .w-M { --s: var(--M); } .w-a .w-S { --s: var(--S); } .w-a .w-T { --s: var(--T); } .w-a .w-P { --s: var(--P); }
+
+/* Words: one big fact, the rest smaller, all in full ink and never on top of snow. */
+.w-a .w-say { position: relative; z-index: 3; padding: 4px var(--gap) 0; }
+.w-a h1 { font-size: clamp(38px, 11.6vw, 50px); line-height: .96; letter-spacing: -.03em; }
+.w-a h1 .w-lead { display: block; margin-bottom: 8px; font: 700 20px/1.25 var(--text); letter-spacing: 0; }
+.w-a h1 .w-big { display: block; margin: 0 0 6px -.02em; font-size: clamp(80px, 26vw, 112px); line-height: .86; letter-spacing: -.05em; }
+.w-a.w-s-opening h1 .w-big { font-size: clamp(56px, 17.4vw, 76px); line-height: .92; }
+.w-a h1 .w-tail { display: block; font-size: clamp(26px, 7.8vw, 32px); line-height: 1.04; letter-spacing: -.02em; }
+.w-a .w-say p { margin-top: 12px; max-width: 24em; font-size: 20px; font-weight: 650; line-height: 1.28; text-wrap: balance; }
+.w-a .w-sentence { display: inline-block; }
+.w-a .w-tag { padding: 3px 11px 4px; border-width: 3px; border-radius: 16px; font-size: 16px; font-weight: 800; }
+
+/* The scene. Snow falls only in here, behind the animals: never behind the words above. */
+.w-a > .w-slide { background: none; }
+.w-a .w-slide::before { content: none; }
+.w-a .w-land { container: land / size; position: relative; flex: 1; min-height: 0; z-index: 1; clip-path: inset(-100vh -9% -24px); } /* The snow reaches past both sides, so no sky shows between two slides. */
+.w-a.w-held .w-land { clip-path: inset(-100vh -200% -24px); } /* and while a finger holds the slide, it runs on under the finger */
+.w-a .w-flurry { position: absolute; inset: 0; z-index: -1; overflow: hidden; }
+.w-a .w-flurry::before { content: ""; position: absolute; left: 0; right: 0; top: -256px; bottom: 0; background: url(../../../design/sprites/flakes.png) 0 0 / 256px auto; image-rendering: pixelated; animation: w-snow 16s linear infinite; }
+@keyframes w-snow { to { transform: translateY(256px); } }
+.w-a.w-c-night .w-flurry::before { opacity: .35; }
+.w-a .w-floor { z-index: 0; }
+.w-a .w-floor::before { left: calc(var(--tile) * -3); right: calc(var(--tile) * -3); }
+.w-hill { position: absolute; left: -200%; right: -200%; bottom: -12px; height: calc(var(--y) * 1% + 12px); background: #fff; }
+.w-hill::before { background-position-x: var(--shift, 0); }
+
+.w-a .w-actor { position: absolute; left: round(calc(var(--x) * 1%), 1px); bottom: round(calc(var(--y) * 1% - 8px), 1px); width: calc(48px * var(--s)); translate: calc(-24px * var(--s)) 0; display: flex; flex-direction: column; align-items: center; }
+.w-a .w-bob { display: block; }
+.w-a .w-actor .sprite { --s: inherit; }
+.w-a .w-actor > .prop, .w-a .w-bob > .prop { --s: inherit; width: calc(48px * var(--s)); height: calc(48px * var(--s)); background-size: calc(144px * var(--s)) auto; background-position-x: calc(-48px * var(--s) * var(--col)); margin-bottom: calc(var(--s) * 2px); }
+.w-a .w-actor .w-tag { display: flex; align-items: center; width: max-content; max-width: calc(min(var(--x), 100 - var(--x)) * 2vw); white-space: normal; text-align: center; margin-top: calc(var(--s) * -2px + 4px); line-height: round(1.25em, 1px); } /* 4px under the feet, a whole number of pixels high so the drawing above stays on whole pixels, and a long name wraps before the screen's edge */
+/* Small art placed by its middle (--x, --y): the drawing's own left edge is rounded, so it rests on whole pixels. */
+.w-a .w-dab { position: absolute; left: round(calc(var(--x) * 1%), 1px); bottom: round(calc(var(--y) * 1%), 1px); width: 0; height: 0; }
+.w-a .w-dab > .px { position: absolute; bottom: 0; left: round(calc(var(--w) * var(--s) * -.5px), 1px); }
+
+.w-sign { position: absolute; left: calc(var(--x) * 1%); bottom: calc(var(--y) * 1% - 6px); translate: -50% 0; display: flex; flex-direction: column; align-items: center; }
+.w-sign b { padding: 8px 14px 10px; border: 4px solid var(--ink); background: #fff; font: 800 40px/1 var(--display); letter-spacing: -.02em; white-space: nowrap; }
+.w-sign i { width: 14px; height: 46px; border: 4px solid var(--ink); border-top: 0; background: #b5713f; }
+.w-sign.w-edge { left: auto; right: var(--gap); translate: 0; } .w-sign.w-edge b { font-size: 34px; }
+.w-sign.w-little { z-index: 1; } .w-sign.w-little b { font-size: 22px; padding: 5px 10px 7px; } .w-sign.w-little i { height: 26px; width: 12px; }
+.w-prints { position: absolute; left: 0; width: 24%; bottom: -8px; height: 22px; }
+.w-prints > i { position: absolute; left: calc(var(--i) * 11%); top: 0; width: 12px; height: 8px; background: #c3cbe6; }
+.w-prints > i:nth-child(even) { top: 13px; }
+
+/* The one jump, used by every slide that has one, and the one cheer: an animal blinks, cheers once at --at, and blinks again.
+   Cheering all the time would keep it jumping inside its own drawing, away from its label. */
+.w-a .w-leap > .w-bob { animation: w-leap var(--beat) var(--start); }
+.w-a { --at: var(--start); }
+.w-a .sprite.w-cheer { animation: idle 6s step-end infinite, w-cheer .85s steps(8) var(--at); }
+.w-a .sprite.w-cheer.late { animation-delay: -1.3s, var(--at); }
+@keyframes w-cheer { from { background-position: 0 calc(-56px * var(--s)); } to { background-position: calc(-48px * var(--s) * 8) calc(-56px * var(--s)); } }
+.w-still .w-a .sprite.excited { background-position-x: 0; }
+@keyframes w-pop-in { 0% { opacity: 0; scale: .2; } 15% { opacity: 1; } }
+/* Shown or hidden until a moment, and finished without it: keeps a thing as it was before the moment for the length of the animation. */
+@keyframes w-until-shown { 0% { opacity: 0; } }
+@keyframes w-until-gone { 0% { opacity: 1; } }
+@keyframes w-leap {
+  0% { translate: 0 0; animation-timing-function: cubic-bezier(.2, .7, .4, 1); }
+  38% { translate: 0 calc(var(--s) * -11px); animation-timing-function: cubic-bezier(.6, 0, .8, .4); }
+  76% { translate: 0 0; animation-timing-function: ease-out; }
+  86% { translate: 0 calc(var(--s) * -2px); animation-timing-function: ease-in; }
+  100% { translate: 0 0; }
+}
+
+/* Arrival: everyone who was already there has their number, and yours lands. */
+.w-a .w-rank { display: inline-grid; place-items: center; min-width: 26px; height: 26px; padding: 0 4px; border-radius: 13px; background: var(--ink); color: #fff; font: 800 17px/1 var(--display); vertical-align: middle; }
+/* The number sits as far from the top and bottom of its label as from the left end. */
+.w-a .w-tag:has(.w-rank) { gap: 6px; padding-block: 2px; padding-left: 2px; }
+.w-a [data-you] .w-tag { font-size: 18px; }
+.w-a [data-you] .w-rank { min-width: 30px; height: 30px; border-radius: 15px; background: #ff5a5f; color: var(--ink); animation: w-pop-in var(--quick) var(--spring) backwards var(--start); }
+
+/* Opening: the clock rolls up to 12 like an odometer. */
+.w-a .w-roll { display: inline-block; height: 1em; overflow: hidden; vertical-align: top; }
+.w-a .w-digits { display: flex; flex-direction: column; align-items: flex-end; transform: translateY(calc(var(--n) * -1em)); animation: w-count var(--long) cubic-bezier(.5, .05, .2, 1) backwards var(--start); }
+.w-a .w-digits > span { height: 1em; line-height: 1; }
+@keyframes w-count { 0% { transform: translateY(0); } }
+
+/* The animals: the two cats high-five. */
+.w-a .w-five > .w-bob { animation: w-five var(--beat) var(--start); }
+.w-a .w-five.w-other > .w-bob { animation-name: w-five-back; }
+@keyframes w-five { 0% { translate: 0 0; animation-timing-function: cubic-bezier(.2, .7, .3, 1.3); } 40%, 58% { translate: 15% -4%; animation-timing-function: cubic-bezier(.5, 0, .5, 1); } 100% { translate: 0 0; } }
+@keyframes w-five-back { 0% { translate: 0 0; animation-timing-function: cubic-bezier(.2, .7, .3, 1.3); } 40%, 58% { translate: -15% -4%; animation-timing-function: cubic-bezier(.5, 0, .5, 1); } 100% { translate: 0 0; } }
+/* The spark grows in whole art pixels, 2, 4, 6 then 8 screen pixels each, and is gone: no fading through grey half pixels. */
+.w-a .w-clap { --s: 2; position: absolute; left: round(calc(var(--x) * 1%), 1px); bottom: calc(var(--M) * 34px); translate: -50% 0; z-index: 2; opacity: 0; animation: w-clap var(--beat) step-end calc(var(--start) + var(--beat) * .4); }
+@keyframes w-clap { 0% { opacity: 1; scale: 1; } 15% { opacity: 1; scale: 2; } 35% { opacity: 1; scale: 3; } 65% { opacity: 1; scale: 4; } 85%, 100% { opacity: 0; scale: 4; } }
+
+/* The surprise: the box and its lid shake together like a drum roll, the lid flies off and your Santa comes out, at --reveal.
+   Until then nothing of your Santa can show: it waits under the top of the box, which clips it, and is hidden as well.
+   The name waits behind three dots, and a wrong guess keeps its everyday face. */
+.w-a.w-s-guesses { --reveal: calc(var(--start) + var(--beat)); }
+.w-a .w-answer { position: relative; display: inline-block; } .w-a .w-answer > span { display: inline-block; transform-origin: 0 85%; animation: w-name-in var(--beat) var(--spring) backwards var(--reveal); }
+.w-a .w-answer::after { content: ""; position: absolute; left: .04em; bottom: .12em; width: .16em; height: .16em; background: currentColor; box-shadow: .3em 0 currentColor, .6em 0 currentColor; opacity: 0; animation: w-until-gone var(--reveal) step-end; } /* three big dots wait for the name, the same for every name */
+@keyframes w-name-in { 0% { opacity: 0; scale: .5; } 12% { opacity: 1; } }
+.w-surprise, .w-cap { --s: 4; position: absolute; left: round(calc(var(--x) * 1%), 1px); bottom: -8px; translate: -50% 0; }
+.w-surprise > .px { position: relative; z-index: 1; animation: w-drum var(--beat) step-end var(--start); }
+/* The drum roll: box and lid knock sideways together, one art pixel at a time, and never turn. */
+@keyframes w-drum { 0%, 100% { translate: 0 0; } 10%, 30%, 50%, 70% { translate: calc(var(--s) * -1px) 0; } 20%, 40%, 60%, 80% { translate: calc(var(--s) * 1px) 0; } 90% { translate: 0 0; } }
+.w-surprise .w-out { --box: var(--s); position: absolute; left: 50%; bottom: calc(var(--box) * 21px); translate: -50% 0; height: 420px; display: flex; align-items: flex-end; clip-path: inset(-100vh -100vw 0); animation: w-until-shown var(--reveal) step-end; }
+.w-surprise .w-out .sprite { --s: var(--box); margin-bottom: calc(var(--box) * -10px); animation: idle 6s step-end infinite, w-cheer .85s steps(8) var(--reveal), w-out-of-box var(--beat) var(--spring) backwards var(--reveal); }
+.w-surprise .w-out .prop { --s: round(down, calc(var(--box) * 1.5), 1); margin-bottom: calc(var(--box) * -4px); animation: w-out-of-box var(--beat) var(--spring) backwards var(--reveal); }
+/* The lid sits on the box, knocks with it, and flies straight out of the picture without turning. Without motion it is gone. */
+.w-cap { z-index: 2; bottom: calc(var(--s) * 22px - 8px); }
+.w-cap > .px { visibility: hidden; animation: w-drum var(--beat) step-end var(--start), w-lid-off var(--quick) cubic-bezier(.3, .2, .7, .6) backwards var(--reveal); }
+.w-a .w-burst { position: absolute; left: 50%; bottom: round(70%, 1px); z-index: 0; }
+/* The sparks jump out in three whole-pixel steps, small then full size, and are gone: no fading through grey half pixels. */
+.w-a .w-burst > i { --s: 2; --gx: calc(var(--bx) * 1.2px); --gy: calc(var(--by) * 1.2px); position: absolute; translate: -50% 50%; opacity: 0; animation: w-spark-out var(--beat) step-end var(--reveal); }
+.w-a .w-guessed .sprite + .sprite { position: absolute; top: 0; animation: strip 2.4s steps(var(--n)) infinite, w-until-shown var(--reveal) step-end; }
+.w-a .w-guessed .w-bob { position: relative; } .w-a .w-guessed .sprite:first-child { opacity: 0; animation: idle 6s step-end infinite, w-until-gone var(--reveal) step-end; }
+/* Beside your guess, the sparks on its side go no further than a few pixels past the box, so none lands on the animal you guessed. */
+.w-a .w-guessed ~ .w-surprise .w-burst { --reach: calc(var(--s) * -20px); } .w-a .w-guessed ~ .w-surprise .w-burst > i { --gx: max(calc(var(--bx) * 1.2px), var(--reach)); }
+@keyframes w-spark-out { 0% { opacity: 1; transform: translate(round(calc(var(--gx) * .4), 1px), round(calc(var(--gy) * .4), 1px)); } 25% { opacity: 1; transform: translate(round(calc(var(--gx) * .75), 1px), round(calc(var(--gy) * .75), 1px)) scale(2); } 55% { opacity: 1; transform: translate(round(var(--gx), 1px), round(var(--gy), 1px)) scale(2); } 85%, 100% { opacity: 0; transform: translate(round(var(--gx), 1px), round(var(--gy), 1px)) scale(2); } }
+.w-s-guesses h1 { font-size: clamp(60px, 19vw, 84px); } .w-s-guesses.w-gone-santa h1 { font-size: clamp(40px, 12vw, 56px); }
+.w-a.w-s-guesses h1 { font-size: clamp(72px, 23vw, 100px); line-height: .9; } .w-a.w-s-guesses.w-gone-santa h1 { font-size: clamp(42px, 12.4vw, 58px); }
+@keyframes w-out-of-box { 0% { translate: 0 100%; } }
+@keyframes w-lid-off { 0% { visibility: visible; transform: none; } 30% { visibility: visible; transform: translate(14vw, -10vh); } 100% { visibility: visible; transform: translate(80vw, -60vh); } }
+
+/* A right guess: a little sign. With no guess the box stands alone. */
+.w-a .w-sign.w-happy { left: var(--gap); translate: 0; align-items: flex-start; transform-origin: 40px 100%; animation: w-pop-in var(--quick) var(--spring) backwards calc(var(--reveal) + .15s); } .w-a .w-sign.w-happy i { margin-left: 40px; }
+.w-sign.w-happy b { white-space: normal; width: max-content; max-width: 6.6em; font-size: 20px; line-height: 1.05; }
+@media (min-height: 677px) and (max-width: 999px) { .w-a.w-s-arrival { --L: 5; } }
+
+/* You had each other. The pair stands where the guess was, so the slide stays put while the steps change.
+   --hold is where a gift rests over a head, with air under the antlers, --low where it is held in front. --from and --to are where it starts and lands. */
+.w-a .w-lane, .w-a .w-dot, .w-a .w-from { --from: var(--a, var(--x)); --to: var(--b); --hold: calc(var(--P) * 55px + 24px); --low: calc(var(--P) * 2px + 22px); }
+.w-a.w-s-guesses.w-each h1 { font-size: clamp(32px, 9.4vw, 44px); }
+.w-each .w-say p.w-after { margin-top: 8px; font-weight: 800; }
+.w-look-r, .w-look-l { --look: 5; animation: w-double-take 1.6s step-end forwards var(--start); }
+.w-look-l { --look: 6; }
+.w-still .w-look-r, .w-still .w-look-l { background-position-x: calc(-48px * var(--s) * var(--look)); }
+@keyframes w-double-take { 0%, 40% { background-position-x: calc(-48px * var(--s) * var(--look)); } 25% { background-position-x: 0; } 100% { background-position-x: calc(-48px * var(--s) * var(--look)); } }
+.w-a .w-huh { --s: 5; position: absolute; bottom: calc(100% - 8px); z-index: 2; transform-origin: 50% 100%; animation: w-pop-in var(--quick) var(--spring) backwards calc(var(--start) + var(--long)); }
+.w-a .w-huh.w-q1 { right: round(24%, 1px); } .w-a .w-huh.w-q2 { left: round(24%, 1px); }
+.w-a .w-lane { position: absolute; left: 0; right: 0; bottom: var(--low); height: 0; z-index: 2; }
+.w-a .w-present { position: absolute; bottom: 0; left: round(calc(var(--from) * 1%), 1px); margin-left: calc(var(--g) * -7px); }
+.w-a .w-present .px { --s: var(--g); transform-origin: 50% 100%; }
+/* The swap: both throw at --start, and each gift lands --long later. The tags saying who it is from come with the catch. */
+.w-a.w-each-3 { --land: calc(var(--start) + var(--long)); --at: var(--land); }
+.w-each-3 .w-lane { --dx: calc(round(calc(var(--to) * 1%), 1px) - round(calc(var(--from) * 1%), 1px)); --up: calc(var(--low) - var(--hold)); transform: translate(var(--dx), var(--up)); animation: w-throw-x var(--long) backwards var(--start); }
+.w-each-3 .w-present { animation: w-throw-y var(--long) backwards var(--start); }
+.w-each-3 .w-present .px { animation: w-catch var(--quick) var(--spring) var(--land); }
+.w-each-3 .w-g2, .w-each-3 .w-g2 .w-present { animation-delay: calc(var(--start) + .08s); } .w-each-3 .w-g2 .w-present .px { animation-delay: calc(var(--land) + .08s); }
+@keyframes w-throw-x { 0% { transform: translate(0, 0); animation-timing-function: cubic-bezier(.3, .6, .4, 1); } 22% { transform: translate(0, var(--up)); animation-timing-function: cubic-bezier(.35, .1, .65, .9); } }
+@keyframes w-throw-y { 0%, 22% { transform: none; animation-timing-function: cubic-bezier(.25, .6, .45, 1); } 61% { transform: translateY(calc(var(--peak) * var(--P) * -1px)); animation-timing-function: cubic-bezier(.55, 0, .75, .4); } }
+@keyframes w-catch { 0% { scale: 1.25 .75; } }
+/* The way each gift went: dots that grow towards where it landed, in its own colours. They come in as the gift passes. */
+.w-a .w-dot { position: absolute; z-index: 1; left: calc((var(--from) + (var(--to) - var(--from)) * var(--t)) * 1%); bottom: calc(var(--hold) + var(--g) * 7px + var(--k) * var(--P) * 1px); width: calc(8px + var(--t) * 12px); aspect-ratio: 1; translate: -50% 50%; border: 3px solid var(--ink); animation: w-pop-in var(--quick) var(--spring) backwards; animation-delay: calc(var(--start) + var(--long) * (.22 + .78 * var(--w))); }
+.w-a .w-dot.w-blue { background: #3f6bff; } .w-a .w-dot.w-green { background: #14b87f; }
+.w-a .w-from { position: absolute; z-index: 2; left: calc(var(--x) * 1%); bottom: calc(var(--hold) + var(--g) * 14px + 8px); translate: -50% 0; padding: 4px 12px 5px; border: 3px solid var(--ink); border-radius: 16px; background: #fff; font-size: 17px; font-weight: 800; line-height: 1.2; white-space: nowrap; animation: w-pop-in var(--quick) var(--spring) backwards var(--land); }
+
+/* Everyone together at the end, under the stars: they jump at once and the camera flashes, only over the picture. */
+.w-a.w-s-ending { --M: 3; --S: 3; }
+.w-star { --s: 3; animation: w-twinkle 4s ease-in-out infinite; animation-delay: var(--d); }
+@keyframes w-twinkle { 50% { opacity: .45; } }
+.w-moon { --s: 4; position: absolute; right: round(6%, 1px); bottom: round(74%, 1px); }
+.w-finder { position: absolute; inset: 10% 3% 4%; z-index: 3; pointer-events: none; }
+.w-finder > i { position: absolute; width: 26px; height: 26px; border: 0 solid #fff; filter: drop-shadow(2px 0 var(--ink)) drop-shadow(-2px 0 var(--ink)) drop-shadow(0 2px var(--ink)) drop-shadow(0 -2px var(--ink)); }
+.w-finder > i:nth-child(1) { left: 0; top: 0; border-width: 5px 0 0 5px; } .w-finder > i:nth-child(2) { right: 0; top: 0; border-width: 5px 5px 0 0; }
+.w-finder > i:nth-child(3) { left: 0; bottom: 0; border-width: 0 0 5px 5px; } .w-finder > i:nth-child(4) { right: 0; bottom: 0; border-width: 0 5px 5px 0; }
+.w-a .w-flash { position: absolute; inset: 0 0 -24px; z-index: 4; background: #fff; opacity: 0; pointer-events: none; animation: w-flash var(--beat) ease-out calc(var(--start) + var(--beat) * .38); } /* at the top of the jump */
+@keyframes w-flash { 0% { opacity: .55; } 100% { opacity: 0; } }
+.w-s-ending h1 .w-lead { color: #ffd83d; }
+.w-a.w-s-ending h1 { font-size: clamp(50px, 15vw, 64px); line-height: .92; }
+
+/* The gifts: every card in place and still, with everyone looking over the top of theirs */
+.w-a.w-s-gifts h1 { font-size: clamp(36px, 10.6vw, 46px); }
+.w-bank { position: relative; z-index: 1; flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; align-content: space-evenly; padding: 8px var(--gap) 16px; }
+.w-bank li { display: grid; } .w-a .w-bank.w-voted { --at: .15s; } /* the animals with the most votes cheer as the counts land */
+.w-a .w-bank > .w-flurry { z-index: 0; } .w-a .w-bank li { position: relative; z-index: 1; }
+.w-pickable { position: relative; display: flex; flex-direction: column; padding: 0; border: 0; background: none; text-align: left; }
+.w-pickable:focus-visible { outline: none; box-shadow: none; } .w-pickable:focus-visible .w-card { outline: 3px solid var(--ink); outline-offset: 3px; }
+/* Every animal looks over its card the same way: all of them have their eyes on rows 28 to 33 of the drawing, so the window shows rows 6 to 33. */
+.w-a.w-s-gifts { --ps: 1; }
+.w-peek { height: calc(var(--ps) * 28px); overflow: hidden; display: block; padding-left: 6px; } .w-peek .sprite { --s: var(--ps); margin-top: calc(var(--ps) * -6px); }
+.w-card { flex: 1; display: block; padding: 8px 12px 11px; border: var(--line); border-radius: 18px; background: #fff; font-size: 16px; font-weight: 650; line-height: 1.24; overflow-wrap: break-word; }
+.w-card small { display: flex; align-items: center; gap: 5px; overflow-wrap: normal; margin-bottom: 2px; font-size: 16px; font-weight: 800; color: var(--ink); }
+.w-mine .w-card { border-style: dashed; }
+[aria-pressed=true] .w-card { background: #ffd23f; } [aria-pressed=true] .w-card small { color: inherit; }
+/* The vote count is stamped on the corner of the card, over its top edge, and the card's words flow around it. */
+.w-pickable em { display: grid; float: right; position: relative; z-index: 1; margin: -1.1em -1em 5px 8px; padding: 4px 10px 6px; border: var(--line); border-radius: 12px; background: #ff8d7d; font: 800 18px/1 var(--display); rotate: 5deg; animation: w-stamp var(--quick) var(--spring) backwards; animation-delay: calc(.1s + var(--v, 0) * .08s); }
+.w-pickable em > span { grid-area: 1 / 1; text-align: center; }
+/* Your vote's tick sits on the stamp's top left corner, outside the card's words, so it takes no room. */
+.w-pickable em > .icon { position: absolute; left: -9px; top: -10px; padding: 1px; border: 2px solid var(--ink); border-radius: 50%; background: #fff; }
+.w-pickable em > .w-most, .w-pickable em.w-room { visibility: hidden; } .w-pickable em.w-room { animation: none; }
+/* While the animals look over the cards, the stamp sits in their row, beside the animal, and only its foot reaches the card's edge. */
+.w-a .w-bank:not(.w-fit2) .w-pickable em { position: absolute; float: none; margin: 0; right: -4px; bottom: calc(100% - var(--ps) * 28px - 2px); }
+@keyframes w-stamp { 0% { opacity: 0; scale: 2.4; } 25% { opacity: 1; } }
+@media (hover: hover) { button.w-pickable:hover .w-card { background: #7cc8ff; } }
+/* When the cards do not fit (story.js measures), first each name starts its text, in bold, so every card is a line shorter,
+   then the animals stop looking over, then the cards and the gaps get smaller. Only if even that is too tall does the list scroll: a row at a time, with the cards fading out
+   at the bottom into a strip as tall as the fade, so there is plainly more and the last row still comes clear of it. */
+.w-a .w-bank.w-fit1 .w-card small { display: inline; margin: 0; } .w-a .w-bank.w-fit1 .w-card > span { display: inline; } .w-a .w-bank.w-fit1 .w-card small::after { content: ':'; }
+.w-a .w-bank.w-fit2 .w-peek { display: none; }
+.w-a .w-bank.w-fit3 { align-content: start; gap: 4px 8px; padding: 2px 12px 10px; } .w-a .w-bank.w-fit3 .w-card { padding: 4px 7px 6px; font-size: 15px; line-height: 1.15; } .w-a .w-bank.w-fit3 .w-card small { font-size: 15px; } .w-a .w-bank.w-fit3 .w-pickable em { margin: -14px -14px 3px 4px; padding: 2px 5px 3px; font-size: 13px; }
+.w-a .w-bank.w-scrolls { --fade: 44px; padding-bottom: var(--fade); scroll-snap-type: y mandatory; scroll-padding-top: 2px; mask-image: linear-gradient(#000 calc(100% - var(--fade)), transparent); } .w-a .w-bank.w-scrolls li { scroll-snap-align: start; }
+.w-a .w-bank.w-scrolls.w-moved { mask-image: linear-gradient(transparent, #000 20px, #000 calc(100% - var(--fade)), transparent); }
+
+/* The thank-you: they cheer as the hearts reach them. */
+.w-a.w-s-thanks { --at: calc(var(--start) + var(--quick)); }
+.w-bubble { position: relative; z-index: 3; margin: 16px var(--gap) 0; padding: 14px 18px 16px; border: 4px solid var(--ink); border-radius: 22px; background: #fff; font-size: 20px; font-weight: 650; line-height: 1.32; max-width: 620px; }
+.w-bubble i { position: absolute; left: calc(50% - 14px); top: 100%; width: 28px; height: 28px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 7' shape-rendering='crispEdges'%3E%3Cpath fill='%231b1726' d='M0 -1h7v3h-1v2h-1v2h-1v1h-1v-1h-1v-2h-1v-2h-1z'/%3E%3Cpath fill='%23fff' d='M1 -1h5v2h-1v2h-1v2h-1v-2h-1v-2h-1z'/%3E%3C/svg%3E") 0 0 / 28px; margin-top: -1px; }
+.w-bubble i::before { content: ""; position: absolute; left: 4px; right: 4px; top: -4px; height: 5px; background: #fff; }
+.w-a .w-present-for { --s: 2; } .w-a .w-present-for .prop { margin-bottom: 0; }
+.w-bubble.w-lots { font-size: 17px; }
+.w-heart { --s: 4; position: absolute; top: round(12%, 1px); animation: w-heart-out var(--beat) var(--spring) backwards var(--start); } .w-h1 { left: round(2%, 1px); } .w-h2 { right: round(-7%, 1px); top: round(27%, 1px); animation-delay: calc(var(--start) + .1s); } .w-h3 { right: round(3%, 1px); top: round(7%, 1px); --s: 3; animation-delay: calc(var(--start) + .2s); }
+@keyframes w-heart-out { 0% { transform: translate(120px, 200px) scale(.3); opacity: 0; } 15% { opacity: 1; } }
+
+/* Share: the picture slides out of a slot, like an instant photo, and your cat in it cheers. */
+.w-sharing { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: 12px; padding-bottom: 22px; }
+.w-a .w-sharing .w-say { width: 100%; }
+.w-a .w-eject { display: grid; width: max-content; margin: auto; }
+.w-a .w-slot { position: relative; z-index: 2; height: 16px; margin: 0 -14px; border-radius: 8px; background: var(--ink); }
+.w-a .w-eject > .w-out { margin-top: -6px; clip-path: inset(0 -40px -40px); }
+.w-a .w-eject .w-frame { animation: w-eject var(--long) cubic-bezier(.2, .75, .25, 1) backwards var(--start); }
+@keyframes w-eject { 0% { transform: translateY(-101%); } }
+.w-sharing .w-two { width: calc(100% - 2 * var(--gap)); }
+
+/* Moving on walks along one landscape. The old slide goes, the new one follows; the animals near us move a little faster than the slide,
+   the far hills slower, the ground stays and runs on, and the sky colour blends. story.js sets --in, --out0, --out and --dir. */
+.w-a > .w-was { position: absolute; inset: 0; background: var(--sky); animation: w-fade-away var(--dur) ease-out forwards; }
+@keyframes w-fade-away { to { opacity: 0; } }
+.w-a.w-moving > .w-looks > .w-slide { animation: w-glide-in var(--dur) var(--glide) backwards; }
+.w-a.w-moving > .w-looks > .w-slide .w-land { animation: w-land-in var(--dur) var(--glide) backwards; }
+.w-a.w-moving > .w-looks > .w-slide .w-land > .w-hill { animation: w-hill-in var(--dur) var(--glide) backwards; }
+.w-a.w-moving > .w-looks > .w-slide > .w-floor { animation: w-floor-in var(--dur) var(--glide) backwards; }
+.w-a.w-moving > .w-looks > .w-slide > .w-floor::before { animation: w-ground-run var(--dur) var(--glide) backwards; }
+.w-a > .w-looks, .w-a > .w-leaving { display: contents; } .w-a > :is(.w-looks, .w-leaving):not(.w-c-night) { color: var(--ink); } .w-a > :is(.w-looks, .w-leaving).w-c-night { color: #fff; }
+.w-a > .w-walker { position: absolute; z-index: 4; transform-origin: 50% 100%; pointer-events: none; }
+.w-a.w-moving > .w-leaving > .w-gone { animation: w-glide-out var(--dur) var(--glide) forwards; }
+.w-a.w-moving > .w-leaving > .w-gone .w-land { animation: w-land-out var(--dur) var(--glide) forwards; }
+.w-a.w-moving > .w-leaving > .w-gone .w-land > .w-hill { animation: w-hill-out var(--dur) var(--glide) forwards; }
+.w-a.w-moving > .w-leaving > .w-gone > .w-floor { visibility: hidden; }
+.w-a > .w-leaving .w-gone *:not(.sprite, .w-land, .w-hill), .w-a > .w-leaving .w-gone .w-flurry::before { animation: none !important; }
+.w-a > .w-leaving .w-gone :is(.w-surprise, .w-guessed) .sprite { animation: none !important; } /* moved onto the page again, they would start their moment over */
+.w-leaving.w-c-night { color: #fff; }
+@keyframes w-glide-in { 0% { transform: translateX(var(--in)); } }
+@keyframes w-land-in { 0% { transform: translateX(calc(var(--in) * .15)); } }
+@keyframes w-hill-in { 0% { transform: translateX(calc(var(--in) * -.45)); } }
+@keyframes w-floor-in { 0% { transform: translateX(calc(var(--in) * -1)); } }
+@keyframes w-ground-run { 0% { transform: translateX(calc(var(--dir) * var(--tile) * 2)); } }
+@keyframes w-glide-out { 0% { transform: translateX(var(--out0)); } 100% { transform: translateX(var(--out)); } }
+@keyframes w-land-out { 0% { transform: translateX(calc(var(--out0) * .15)); } 100% { transform: translateX(calc(var(--out) * .15)); } }
+@keyframes w-hill-out { 0% { transform: translateX(calc(var(--out0) * -.45)); } 100% { transform: translateX(calc(var(--out) * -.45)); } }
+/* Back on a slide seen before: it is finished at once. Only the slide change, the snow and the plain blinks move. */
+.w-a.w-seen > .w-looks .w-slide *:not(.sprite, .w-land, .w-hill, .w-floor), .w-a.w-seen > .w-looks :is(.sprite.w-cheer, .w-surprise .sprite, .w-guessed .sprite), .w-a.w-seen > .w-looks .w-answer::after { animation: none !important; }
+/* The progress mark fills as you arrive, and empties when you go back. */
+.w-a .w-marks i { position: relative; overflow: hidden; }
+.w-a .w-marks i.w-fill, .w-a .w-marks i.w-drain { background: #fff; } .w-a.w-c-night .w-marks i.w-fill, .w-a.w-c-night .w-marks i.w-drain { background: none; }
+.w-a .w-marks i.w-fill::after, .w-a .w-marks i.w-drain::after { content: ""; position: absolute; inset: 0; background: var(--ink); transform-origin: 0 50%; }
+.w-a.w-c-night .w-marks i.w-fill::after, .w-a.w-c-night .w-marks i.w-drain::after { background: #fff; }
+.w-a .w-marks i.w-fill::after { animation: w-fill var(--dur) var(--glide) .08s backwards; } .w-a .w-marks i.w-drain::after { transform: scaleX(0); animation: w-drain var(--quick) ease-out; }
+@keyframes w-fill { 0% { transform: scaleX(0); } } @keyframes w-drain { 0% { transform: none; } }
+/* Buttons give at once under a finger and spring back. */
+.w-a .w-steps button, .w-a .w-quit, .w-a .w-two .btn, .w-a .w-pickable { transition: transform var(--quick) var(--spring); }
+.w-a .w-steps button:active, .w-a .w-quit:active, .w-a .w-two .btn:active { transform: scale(.9); transition-duration: .05s; }
+.w-a .w-pickable:active { transform: scale(.95); transition-duration: .05s; }
+
+.w-a .w-steps .btn { flex: 1; max-width: 280px; margin-left: auto; font-size: 20px; }
+@media (max-width: 379px), (max-height: 656px) {
+  .w-a { --L: 5; --M: 3; --S: 2; --P: 3; --g: 4; } .w-a.w-s-ending { --M: 2; --S: 2; } .w-a .w-huh, .w-moon { --s: 3; }
+  .w-a h1 { font-size: 34px; } .w-a h1 .w-lead { font-size: 18px; margin-bottom: 4px; } .w-a h1 .w-big { font-size: 76px; } .w-a.w-s-opening h1 .w-big { font-size: 52px; } .w-a h1 .w-tail { font-size: 25px; }
+  .w-a.w-s-guesses h1 { font-size: 72px; } .w-a.w-s-guesses.w-each h1 { font-size: 32px; } .w-a.w-s-gifts h1 { font-size: 32px; }
+  .w-a .w-say p { font-size: 18px; margin-top: 8px; } .w-a .w-tag { font-size: 15px; padding: 1px 8px 2px; } .w-a [data-you] .w-tag { font-size: 16px; } .w-a .w-from { font-size: 15px; padding: 2px 9px 3px; }
+  .w-a .w-rank { min-width: 22px; height: 22px; font-size: 15px; } .w-a [data-you] .w-rank { min-width: 24px; height: 24px; }
+  .w-sign.w-happy b { font-size: 17px; } .w-sign b { font-size: 32px; } .w-sign.w-edge b { font-size: 28px; } .w-surprise, .w-cap { --s: 3; }
+}
+@media (max-width: 350px) { .w-a .w-say p { font-size: 18px; } }
+@media (max-height: 676px) {
+  .w-a { --L: 4; --M: 2; } .w-a .w-slide { padding-top: 54px; }
+  .w-card { font-size: 16px; padding: 5px 9px 7px; line-height: 1.18; } .w-card small { font-size: 15px; margin: 0; } .w-pickable em { font-size: 15px; padding: 3px 7px 4px; } .w-bank { padding-top: 2px; gap: 0 10px; }
+  .w-sign i { height: 26px; } .w-bubble { margin-top: 10px; font-size: 18px; padding: 8px 14px 10px; } .w-bubble.w-lots { font-size: 16px; }
+}
+/* A tall phone with the browser's bars showing: more room than the smallest phones, less than the full screen. */
+@media (min-height: 577px) and (max-height: 676px) and (orientation: portrait) and (min-width: 360px) {
+  /* The crowd's back row stands higher here, with its hill and trees, so the front row's heads stay clear of its bodies. */
+  .w-a.w-s-cover .w-back, .w-a.w-s-ending .w-back { bottom: calc(var(--S) * 52px); }
+  .w-s-cover .w-land > .w-hill { height: calc(var(--S) * 52px + 49px); } .w-a.w-s-cover .w-tree-at { bottom: calc(var(--S) * 52px + 23px); }
+  .w-s-ending .w-land > .w-hill { height: calc(var(--S) * 52px + 30px); } .w-a.w-s-ending .w-tree-at { bottom: calc(var(--S) * 52px + 5px); }
+}
+@media (min-width: 1000px) and (min-height: 556px) {
+  .w-a { --L: 7; --M: 6; --S: 4; --T: 3; --P: 6; --g: 7; --tile: 384px; } .w-a.w-s-animals { --M: 6; }
+  .w-a .w-flurry::before { top: -512px; background-size: 512px auto; animation-duration: 28s; } @keyframes w-snow { to { transform: translateY(512px); } }
+  .w-a h1 { font-size: clamp(56px, min(5.4vw, 9vh), 84px); } .w-a h1 .w-lead { font-size: 26px; } .w-a h1 .w-big { font-size: 150px; } .w-a.w-s-opening h1 .w-big { font-size: 120px; } .w-a h1 .w-tail { font-size: 44px; }
+  .w-a .w-say p { font-size: 26px; margin-top: 14px; } .w-a .w-tag, .w-a .w-from { font-size: 20px; padding: 4px 13px 6px; border-radius: 20px; } .w-a [data-you] .w-tag { font-size: 22px; }
+  .w-a .w-rank { min-width: 30px; height: 30px; font-size: 20px; border-radius: 15px; } .w-a [data-you] .w-rank { min-width: 34px; height: 34px; border-radius: 17px; }
+  .w-sign b, .w-sign.w-edge b { font-size: 68px; padding: 12px 22px 16px; } .w-sign i { height: 64px; width: 18px; } .w-sign.w-edge { left: auto; right: var(--gap); translate: 0; } .w-sign.w-edge b { font-size: 52px; }
+  .w-sign.w-little { z-index: 1; } .w-sign.w-little b { font-size: 32px; } .w-sign.w-little i { height: 34px; }
+  .w-surprise, .w-cap { --s: 6; } .w-a.w-s-guesses h1 { font-size: 132px; } .w-a.w-s-guesses.w-gone-santa h1 { font-size: 84px; } .w-surprise .w-out { height: 560px; }
+  .w-a.w-s-gifts h1 { font-size: 72px; } :lang(el) .w-a.w-s-animals h1 .w-big { margin-bottom: 26px; }
+  .w-bank { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 24px; align-content: center; } .w-a.w-s-gifts { --ps: 3; } .w-card { font-size: 20px; padding: 12px 16px 16px; } .w-card small { font-size: 18px; } .w-pickable em { font-size: 24px; }
+  .w-bubble { position: absolute; top: 300px; left: var(--gap); margin: 0; font-size: 26px; padding: 22px 28px 26px; max-width: min(600px, 48%); transform-origin: 100% 50%; }
+  .w-bubble.w-lots { font-size: 22px; }
+  .w-bubble i { left: 100%; top: 50%; rotate: -90deg; margin: -14px 0 0 -1px; }
+  .w-a.w-s-thanks .w-actor.w-L { left: round(72%, 1px); } .w-a.w-s-thanks .w-present-for { left: round(89%, 1px); }
+  .w-sign, .w-sign.w-edge, .w-a .w-clap, .w-a .w-from { left: round(calc(var(--px) * 1%), 1px); right: auto; translate: -50% 0; } .w-sign, .w-sign.w-edge { bottom: calc(var(--py) * 1% - 8px); }
+  .w-a .w-actor { left: round(calc(var(--px) * 1%), 1px); bottom: round(calc(var(--py) * 1% - 8px), 1px); } .w-hill { height: calc(var(--py) * 1% + 12px); }
+  .w-a .w-lane, .w-a .w-dot, .w-a .w-from { --from: var(--pa, var(--px)); --to: var(--pb); --low: calc(var(--P) * 2px + 32px); } /* a held gift rests over the label under the feet, which is bigger here */
+  .w-sharing { display: grid; grid-template: 1fr 1fr / 1fr 1fr; gap: 0 40px; padding: 0 var(--gap) 40px; } .w-sharing .w-say { align-self: end; padding: 0 0 26px; } .w-a .w-sharing .w-eject { grid-area: 1 / 2 / 3 / 3; } .w-sharing .w-two { width: 100%; max-width: 480px; align-self: start; }
+  .w-a .w-steps .btn { width: 260px; flex: none; } .w-a .w-prints { width: 50%; }
+  .w-a.w-s-ending h1 { font-size: 96px; }
+  .w-a .w-huh { --s: 7; }
+  .w-a.w-s-guesses.w-each h1 { font-size: 84px; } .w-a.w-each { --P: 5; --g: 6; } .w-a .w-sign.w-happy { left: auto; right: calc(33% + 170px); }
+  .w-a.w-s-ending { --M: 5; --S: 4; } .w-moon { --s: 6; right: round(4%, 1px); } .w-star { --s: 4; } .w-finder { inset: 8% 14% 4%; }
+  /* In a narrower window your cat makes room for Sofia's sign. */
+  @media (max-width: 1279px) { .w-a.w-s-opening .w-sign.w-little { left: round(72%, 1px); } .w-a.w-s-opening .w-actor.w-L { left: round(45%, 1px); } }
+}
+.w-a.w-s-thanks h1:not(:has(.w-big)) { font-size: clamp(56px, 17vw, 76px); line-height: .92; }
+@media (max-width: 379px), (max-height: 656px) { .w-a.w-s-thanks h1:not(:has(.w-big)) { font-size: 48px; } }
+@media (min-width: 1000px) and (min-height: 556px) { .w-a.w-s-thanks h1:not(:has(.w-big)) { font-size: 120px; } }
+/* Phones: these scenes size themselves from the room the words leave them, not from the window's height.
+   Each step asks for the height its art and labels really take, so nothing meets at any size in between.
+   design/part-two/sweep.mjs checks every slide on every size. */
+@media not ((min-width: 1000px) and (min-height: 556px)) {
+  /* The animals: --front is the room of the two cats, --row of one row above them, and what is left over is shared between the rows. */
+  .w-a.w-s-animals .w-land > * { --M: 2; --T: 1; --front: 119px; --row: 77px; --spare: max(0px, 100cqh - var(--front) - 2 * var(--row)); }
+  .w-a.w-s-animals .w-T .w-tag { padding: 1px 5px 2px; font-size: 13px; letter-spacing: -.01em; }
+  @media (max-height: 576px) { .w-a.w-s-animals h1 .w-big { margin-bottom: 2px; } .w-a.w-s-animals .w-say p { margin-top: 4px; } }
+  .w-a.w-s-animals .w-row2 { bottom: round(calc(var(--front) + var(--spare) * .32), 1px); } .w-a.w-s-animals .w-row3 { bottom: round(calc(var(--front) + var(--row) + var(--spare) * .64), 1px); }
+  /* Each snow line runs 2px under its row's labels. */
+  .w-s-animals .w-land > .w-hill { height: round(calc(var(--front) + var(--row) + var(--spare) * .64 + 10px), 1px); } .w-s-animals .w-land > .w-hill + .w-hill { height: round(calc(var(--front) + var(--spare) * .32 + 10px), 1px); }
+  @container land (min-height: 374px) { .w-a.w-s-animals .w-land > * { --T: 2; --front: 124px; --row: 125px; } }
+  @container land (min-height: 440px) { .w-a.w-s-animals .w-land > * { --M: 3; --front: 168px; --row: 130px; } }
+  @container land (min-height: 392px) and (min-width: 350px) { .w-a.w-s-animals .w-T .w-tag { font-size: 15px; padding: 1px 7px 2px; letter-spacing: 0; } }
+
+  .w-a:is(.w-s-arrival, .w-s-opening, .w-s-thanks) .w-land > * { --L: 4; }
+  @container land (min-height: 340px) and (min-width: 350px) { .w-a.w-s-arrival .w-land > * { --L: 5; } }
+  @container land (min-height: 540px) { .w-a.w-s-arrival .w-land > * { --L: 5; } }
+  @container land (min-height: 400px) and (min-width: 380px) { .w-a.w-s-arrival .w-land > * { --L: 6; } }
+  /* The tree is there only when it stands clear of your cat's head. */
+  @container land (max-height: 426px) { .w-s-arrival .w-tree-at { display: none; } }
+  @container land (max-height: 470px) and (min-width: 350px) { .w-s-arrival .w-tree-at { display: none; } }
+  @container land (min-height: 350px) and (min-width: 350px) { .w-a.w-s-opening .w-land > * { --L: 5; } }
+  @container land (min-height: 430px) and (min-width: 400px) { .w-a.w-s-opening .w-land > * { --L: 6; } }
+  @container land (max-height: 290px) { .w-a.w-s-opening .w-sign.w-little { bottom: calc(var(--y) * 1% + 4px); } }
+  @container land (max-height: 211px) { .w-a.w-s-thanks .w-land > * { --L: 3; } }
+  @container land (max-height: 270px) { .w-a.w-s-thanks .w-land > * { --S: 2; } }
+  @container land (min-height: 266px) { .w-a.w-s-thanks .w-land > * { --L: 5; } }
+  @container land (min-height: 316px) and (min-width: 380px) { .w-a.w-s-thanks .w-land > * { --L: 6; } }
+}
+/* PC windows with less than 800 px of story: the slides with one star put the words in a column on the left, as wide as they need,
+   and the scene beside them with the whole height, laid out from its own spots (cl in parade.js). The snow line runs on under the words,
+   low enough that they stay in the sky, and the snow falls only beside them. */
+@media (min-width: 1000px) and (min-height: 556px) {
+  .w-story.w-a { container: story / size; }
+  @container story (max-height: 799px) {
+    .w-a:is(.w-s-arrival, .w-s-opening, .w-s-guesses) > .w-slide { display: grid; grid-template: minmax(0, 1fr) auto / auto minmax(0, 1fr); column-gap: 32px; }
+    .w-a:is(.w-s-arrival, .w-s-opening, .w-s-guesses) > .w-slide > .w-say { grid-area: 1 / 1; align-self: start; width: max-content; max-width: min(46vw, 640px); padding-right: 0; }
+    .w-a:is(.w-s-arrival, .w-s-opening, .w-s-guesses) > .w-slide > .w-say h1 { overflow-wrap: normal; }
+    .w-a:is(.w-s-arrival, .w-s-opening, .w-s-guesses) > .w-slide > .w-land { grid-area: 1 / 2; justify-self: end; width: round(down, 100%, 1px); clip-path: inset(-100vh -9% -24px -100vw); } /* a whole number of pixels from the right edge, so the art stays on whole pixels */
+    .w-a.w-held .w-a:is(.w-s-arrival, .w-s-opening, .w-s-guesses) > .w-slide > .w-land { clip-path: inset(-100vh -200% -24px); }
+    .w-a:is(.w-s-arrival, .w-s-opening, .w-s-guesses) > .w-slide > .w-floor { grid-area: 2 / 1 / 3 / 3; }
+    .w-a:is(.w-s-arrival, .w-s-opening, .w-s-guesses) :is(.w-actor, .w-sign, .w-sign.w-edge) { left: round(calc(var(--cx) * 1%), 1px); right: auto; bottom: round(calc(var(--cy) * 1% - 8px), 1px); }
+    .w-a:is(.w-s-arrival, .w-s-opening, .w-s-guesses) .w-hill { height: calc(var(--cy) * 1% + 12px); }
+    .w-a.w-s-guesses :is(.w-lane, .w-dot, .w-from) { --from: var(--ca, var(--cx)); --to: var(--cb); }
+    .w-a.w-s-guesses .w-from { left: round(calc(var(--cx) * 1%), 1px); }
+    /* The opening's big words stay on one line, and its clock stands low enough for Sofia and her sign to show over it. */
+    .w-a.w-s-opening > .w-slide > .w-say { width: min-content; max-width: none; } .w-a.w-s-opening h1 .w-big { white-space: nowrap; }
+    .w-a.w-s-opening .w-sign.w-clock i { height: 20px; } .w-a.w-s-opening .w-fastest { --S: 3; }
+    .w-a.w-s-guesses .w-sign.w-happy { translate: -50% 0; }
+    /* The art takes the biggest whole-pixel size its land has room for. */
+    @container land (max-width: 759px) or (max-height: 459px) {
+      .w-a:is(.w-s-arrival, .w-s-opening, .w-s-guesses) .w-land > * { --L: 6; --S: 4; --T: 3; --P: 5; --g: 6; }
+    }
+    @container land (max-width: 599px) {
+      .w-a:is(.w-s-arrival, .w-s-opening, .w-s-guesses) .w-land > * { --L: 5; --S: 3; --T: 2; --P: 4; --g: 5; }
+      .w-a .w-land > :is(.w-surprise, .w-cap) { --s: 5; }
+    }
+    /* Where even that is too narrow, Sofia and her sign step out: the words beside say it. */
+    @container land (max-width: 559px) {
+      .w-a.w-s-opening :is(.w-fastest, .w-sign.w-little) { display: none; }
+      .w-a.w-s-opening .w-land > * { --L: 4; } .w-a.w-s-opening .w-sign.w-clock { left: auto; right: 30px; translate: 0; } .w-a.w-s-opening .w-sign.w-clock b { font-size: 40px; }
+    }
+    /* The left tree makes room for the sign, and Tom and Lucy stand further from your cat. */
+    @container land (max-width: 759px) { .w-a.w-s-guesses .w-land:has(.w-happy) > div:first-of-type { display: none; } .w-a.w-s-guesses .w-sign.w-happy { left: round(24%, 1px); } }
+    @container land (max-width: 599px) { .w-a.w-s-arrival .w-actor.w-L { left: round(30%, 1px); } .w-a.w-s-arrival .w-actor.w-T { left: round(60%, 1px); } .w-a.w-s-arrival .w-actor.w-T ~ .w-actor.w-T { left: round(84%, 1px); } }
+  }
+  /* The crowd slides keep their rows, and where the land has less room than their full-size scene, the art takes whole-pixel sizes from it.
+     The animals: the six friends get smaller, with smaller labels, and those in the back stand a fixed step higher, so their labels clear the ones in front. */
+  @container land (max-height: 339px) or (max-width: 1199px) {
+    .w-a.w-s-animals .w-land > * { --T: 2; --M: 4; }
+    .w-a.w-s-animals .w-actor.w-T { bottom: round(calc((var(--py) - 20) * 4px - 8px), 1px); }
+    .w-a.w-s-animals .w-actor.w-T .w-tag { font-size: 16px; padding: 2px 9px 3px; }
+    .w-s-animals .w-land > .w-hill { height: 52px; }
+  }
+  @container land (max-height: 279px) { .w-a.w-s-animals .w-land > * { --M: 3; } }
+  @container land (max-height: 299px) { .w-a.w-s-cover .w-land > * { --S: 3; } }
+  @container land (max-height: 339px) and (max-width: 1199px) { .w-a.w-s-thanks .w-land > * { --L: 4; } }
+  @container land (max-height: 479px) and (max-width: 1199px) { .w-a .w-moon { --s: 4; bottom: round(60%, 1px); } }
+}
+/* The picture to share takes the room the words and the buttons leave, up to --most, so both stand clear of the snow.
+   tan(atan2()) only turns two lengths into a plain number. */
+.w-a .w-sharing .w-eject { --most: .44; flex: 1; min-height: 0; width: 100%; margin: 0; container-type: size; justify-content: center; align-content: start; }
+.w-a .w-sharing .w-frame { --p: min(var(--most), tan(atan2(100cqh - 16px, 960px))); }
+@media (min-width: 1000px) and (min-height: 556px) { .w-a .w-sharing .w-eject { --most: .56; align-self: stretch; align-content: center; } }
+/* On phones the title keeps to one line and the gaps are small, so the picture gets the room. */
+@media not ((min-width: 1000px) and (min-height: 556px)) {
+  .w-a .w-sharing { gap: 10px; padding-bottom: 26px; } .w-a .w-sharing .w-eject { --most: .56; }
+  .w-a .w-sharing h1 { font-size: min(7.9vw, 34px); white-space: nowrap; } :lang(el) .w-a .w-sharing h1 { font-size: min(7.2vw, 31px); }
+  .w-a .w-sharing .w-say p { margin-top: 4px; font-size: min(4.1vw, 17px); }
+}
+
+.w-frame { --p: .44; width: calc(540px * var(--p)); height: calc(960px * var(--p)); flex: none; position: relative; outline: 4px solid var(--ink); overflow: hidden; }
+
+/* What the real stories need beyond the demo's one made-up group. */
+/* A word in a title wider than its line, such as a long name, is made smaller by motion.ts (--fit) rather than broken. */
+.w-fit { font-size: calc(1em * var(--fit, 1)); }
+.w-word { display: inline-block; white-space: nowrap; }
+.w-card small { overflow-wrap: anywhere; }
+.w-bubble p { white-space: pre-line; }
+.w-sign b { color: var(--ink); }
+/* From 9 people on, the crowds stand a whole pixel size smaller, so two rows of six stay clear of each other. */
+.w-a.w-s-cover.w-many { --S: 2; } .w-a.w-s-ending.w-many { --M: 2; --S: 2; }
+@media (min-width: 1000px) and (min-height: 556px) {
+  .w-a.w-s-cover.w-many { --S: 3; } .w-a.w-s-ending.w-many { --M: 4; --S: 3; }
+  @container land (max-height: 299px) { .w-a.w-s-cover.w-many .w-land > * { --S: 2; } }
+}
+/* The picture to share, drawn by poster.ts. */
+.w-frame { background: #ffd23f; }
+.w-frame .w-picture { display: block; width: 100%; height: 100%; }
+.w-frame .w-picture:not([src]) { visibility: hidden; }
