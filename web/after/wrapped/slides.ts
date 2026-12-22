@@ -5,6 +5,7 @@ import type { Html } from '../../ui.ts'
 import type { Kit } from '../kit.ts'
 import type { Step } from './motion.ts'
 import * as art from './art.ts'
+import { extra } from './each.ts'
 import { giftList, type Crowd, type Figure, type Person, type Slide, type Stat, type Story } from './story.ts'
 import { words, type Language } from './words.ts'
 
@@ -144,26 +145,6 @@ export function views(kit: Kit, lang: Language, current: () => Story, ballot: Ba
     }
   }
 
-  /* You and your Santa had each other. Three steps fill the guess slide's one part: the normal slide, a double take, and the swap.
-     Each holds the gift they bought. In the swap both lift theirs and throw: yours goes over on a high arc, theirs comes back on a low one,
-     and each lands in the other's hands under a tag that says who it is from. A trail of dots stays behind to show the way they went. */
-  const ARCS = [['w-g1', 'blue', 27, 73, 40, 60, 30, 72, 14], ['w-g2', 'green', 73, 27, 60, 40, 72, 30, 7]] as const
-  const pair = (santa: Person, step: number) => ([[you!, 27, 40, 30, 'w-look-r'], [santa, 73, 60, 72, 'w-look-l']] as const).map(([who, x, px, cx, look], i) =>
-    html`<div class="w-actor w-P" ${i === 0 && html`data-you`} style="${spot(x, 0, [px, 0], [cx, 0])}">
-      <span class="w-bob">${figure(who, step === 3 ? 'idle w-cheer' : 'idle still', step === 3 ? ['', 'late'][i] : look)}</span><span class="w-tag">${i === 0 ? w.you : short(who.name)}</span>${step === 2 && html`<span class="w-huh w-q${i + 1}">${raw(art.huh())}</span>`}</div>`)
-  const trail = (step: number) => (step < 3 ? [] : ARCS.flatMap(([k, color, a, b, pa, pb, ca, cb, peak]) => [0.3, 0.4, 0.5, 0.6, 0.7].map((t) =>
-    html`<i class="w-dot w-${color}" style="--a:${a};--b:${b};--pa:${pa};--pb:${pb};--ca:${ca};--cb:${cb};--t:${t};--k:${(4 * t * (1 - t) * peak).toFixed(2)};--w:${k === 'w-g1' ? t : t + 0.06}"></i>`)))
-  const presents = (santa: Person, step: number) => html`${ARCS.map(([k, color, a, b, pa, pb, ca, cb, peak]) =>
-    html`<div class="w-lane ${k}" style="--a:${a};--b:${b};--pa:${pa};--pb:${pb};--ca:${ca};--cb:${cb};--peak:${peak}"><div class="w-present">${raw(art.gifts[color]())}</div></div>`)}
-    ${step === 3 && html`<span class="w-from w-at-you" style="--x:27;--px:40;--cx:30">${w.fromThem(short(santa.name))}</span><span class="w-from w-at-them" style="--x:73;--px:60;--cx:72">${w.fromYou}</span>`}`
-  /* The same snow as the guess slide, with a clear sky for the throw: no trees for the gifts to pass in front of. */
-  const scene = (santa: Person, step: number) => land(html`${hill(56, 30, 45, 4)}${trail(step)}${pair(santa, step)}${presents(santa, step)}`)
-  const wait = ({ santa }: Extract<Slide, { kind: 'guesses' }>): View => ({ color: 'orange', more: 'w-each w-each-2', inner: html`${say(html`${w.wait}`)}${scene(santa!, 2)}` })
-  const eachOther = ({ santa, guess }: Extract<Slide, { kind: 'guesses' }>): View => {
-    const line = !guess ? w.allAlong.none(santa!.name) : guess.id === santa!.id ? w.allAlong.right(santa!.name) : w.allAlong.wrong(guess.name, santa!.name)
-    return { color: 'orange', more: 'w-each w-each-3', inner: html`${say(html`${w.eachOther}`, w.cameBack, '', html`<p class="w-after">${sentences(line)}</p>`)}${scene(santa!, 3)}` }
-  }
-
   /* The gifts are all there, to read and vote on, with everyone looking over the top of theirs. After a vote the counts stamp on. */
   const gifts = (): View => {
     const story = current()
@@ -187,10 +168,10 @@ export function views(kit: Kit, lang: Language, current: () => Story, ballot: Ba
   }
 
   /* The thank-you: the note is there at once. The moment: three hearts fly from your gift to them. */
-  const thanks = ({ from, text, again }: Extract<Slide, { kind: 'thanks' }>): View => ({
+  const thanks = (slide: Extract<Slide, { kind: 'thanks' }>): View => ({
     color: 'pink',
-    inner: html`${say(fit(again ? w.again(from.name) : from.name), w.forYou, w.thanks)}<blockquote class="w-bubble ${text.length > 120 && 'w-lots'}"><p>${text}</p><i></i></blockquote>${land(html`
-      ${hill(40, 70)}${tree(12, 37, [94, 37])}${actor(from, { x: 50, size: 'L', mood: 'idle w-cheer', more: html`<span class="w-heart w-h1">${raw(art.heart())}</span><span class="w-heart w-h2">${raw(art.heart())}</span><span class="w-heart w-h3">${raw(art.heart())}</span>` })}
+    inner: html`${say(fit(extra?.title(lang, slide) ?? slide.from.name), w.forYou, w.thanks)}<blockquote class="w-bubble ${slide.text.length > 120 && 'w-lots'}"><p>${slide.text}</p><i></i></blockquote>${land(html`
+      ${hill(40, 70)}${tree(12, 37, [94, 37])}${actor(slide.from, { x: 50, size: 'L', mood: 'idle w-cheer', more: html`<span class="w-heart w-h1">${raw(art.heart())}</span><span class="w-heart w-h2">${raw(art.heart())}</span><span class="w-heart w-h3">${raw(art.heart())}</span>` })}
       <div class="w-actor w-present-for" style="--x:85;--y:0;--px:89;--py:0"><i class="prop"></i></div>`)}`,
   })
 
@@ -217,7 +198,8 @@ export function views(kit: Kit, lang: Language, current: () => Story, ballot: Ba
     }
   }
 
-  return { cover, arrival, opening, animals, guesses, wait, eachOther, gifts, thanks, ending, share }
+  const more = extra && extra.views({ lang, you: you!, youWord: w.you, html, raw, say, sentences, land, hill, spot, figure, short })
+  return { cover, arrival, opening, animals, guesses, gifts, thanks, ending, share, ...(more && { more }) }
 }
 
 /** Only the person's own numbers, as the share picture says them. */
@@ -235,7 +217,7 @@ export function stepsOf(slides: Slide[], v: ReturnType<typeof views>): Step[] {
       case 'arrival': return [step(() => v.arrival(slide))]
       case 'opening': return [step(() => v.opening(slide))]
       case 'animals': return [step(() => v.animals(slide))]
-      case 'guesses': return slide.each ? [step(() => v.guesses(slide)), step(() => v.wait(slide)), step(() => v.eachOther(slide))] : [step(() => v.guesses(slide))]
+      case 'guesses': return [step(() => v.guesses(slide)), ...((extra && v.more?.steps(slide, step)) || [])]
       case 'gifts': return [step(() => v.gifts())]
       case 'thanks': return [step(() => v.thanks(slide))]
       case 'ending': return [step(() => v.ending(slide))]

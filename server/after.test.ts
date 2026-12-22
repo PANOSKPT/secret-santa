@@ -316,6 +316,24 @@ test('two people who had each other can tell from their own names, and nobody el
   assert.doesNotMatch(JSON.stringify(withPair), /pair|each|circle|loop|mutual/i)
 })
 
+test('only the two who had each other get the script with their slide, at the same address, and only while both are here', async () => {
+  const { phones, ids, names, step } = await party([['Ada', 'Bob', 'Cat'], ['Dan', 'Eve'], ['Fay', 'Gus']])
+  await passes(step('drawn', 'gifts'))
+  await passes(step('gifts', 'wrapped'))
+  const pages = async () => Object.fromEntries(await Promise.all(names.map(async (name) => [name, await answer(phones[name]!, 'GET /api/wrapped/page.js')] as const)))
+  const ordinary = (await pages()).Ada!
+  assert.equal(ordinary.text, env.PAGES.wrapped)
+  for (const [name, page] of Object.entries(await pages())) {
+    const two = ['Dan', 'Eve', 'Fay', 'Gus'].includes(name)
+    assert.deepEqual(page, { ...ordinary, text: two ? env.PAGES.wrappedEach : env.PAGES.wrapped }, name)
+  }
+  // Fay leaves: Gus is no longer one of two, and gets the ordinary one. Nobody else changes.
+  await passes(phones.Fay!.send('DELETE /api/me'))
+  const after = await pages()
+  for (const name of names.filter((n) => n !== 'Fay')) assert.equal(after[name]!.text, ['Dan', 'Eve'].includes(name) ? env.PAGES.wrappedEach : env.PAGES.wrapped, name)
+  assert.ok(ids.Gus)
+})
+
 test('the numbers of who opened first leave out matches that were changed, and never name the slowest', async () => {
   const { ids, step, story } = await party([['Ada', 'Bob', 'Cat', 'Dan']])
   await db.exec(`update matches m set opened_at = d.drawn_at + (case (select name from members where id = giver)

@@ -168,7 +168,15 @@ const lockedRoutes: Record<string, { step: Step; run: Handler }> = {
       refuseIf(problem, problem === 'not-found' ? 404 : 400)
     },
   },
-  'GET /api/wrapped/page.js': { step: 'wrapped', run: async (_, __, env) => new Script(env.PAGES.wrapped) },
+  // The two who had each other get the story with their slide, everyone else one with no trace of it. my_story() names only
+  // people still here, so if one of them has left, the other gets the ordinary one.
+  'GET /api/wrapped/page.js': {
+    step: 'wrapped',
+    async run(visit, _, env) {
+      const { match, santa } = await visit.asMember<{ match: string | null; santa: string | null }>('my_story')
+      return new Script(santa && santa === match ? env.PAGES.wrappedEach : env.PAGES.wrapped)
+    },
+  },
   'GET /api/wrapped': { step: 'wrapped', run: (visit) => visit.asMember('my_story') },
   'POST /api/wrapped/vote': {
     step: 'wrapped',

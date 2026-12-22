@@ -18,7 +18,7 @@ export const env = {
   ADMIN_EMAIL: 'Ada@example.com',
   RESEND_KEY: 're_test',
   WRAPPED_READY: 'yes',
-  PAGES: { gifts: '// gifts', wrapped: '// wrapped', steps: '// steps', try: '// try' },
+  PAGES: { gifts: '// gifts', wrapped: '// wrapped', wrappedEach: '// wrapped for two', steps: '// steps', try: '// try' },
   VISITOR_LIMIT: { limit: async ({ key }: { key: string }) => ({ success: key !== visitors.tooFast }) },
 }
 

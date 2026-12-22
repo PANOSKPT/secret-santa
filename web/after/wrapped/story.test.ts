@@ -214,3 +214,37 @@ test('the picture to share holds only your own numbers', () => {
   for (const p of people(8)) assert.ok(!said.includes(p.name))
   assert.deepEqual(one(plan(story({ opened: null, arrived: null })), 'share')!.stats.map((s) => s.kind), ['animal'])
 })
+
+const text = (page: string) => page.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ')
+
+test('a thank-you comes only with the friend who wrote it', () => {
+  assert.ok(!kinds(plan(story({ match: null }))).includes('thanks'), 'the friend you bought for left, and their note is still there')
+  assert.ok(!kinds(plan(story({ match: 'gone' }))).includes('thanks'), 'a match nobody here has')
+  assert.equal(one(plan(story()), 'thanks')!.from.id, 'p1')
+})
+
+test('the title of the thank-you for two people who had each other, in both languages', () => {
+  const each = story({ santa: 'p1', guess: 'p1' })
+  assert.match(text(drawn(each, 'en')), /Friend 1 again!/)
+  assert.match(text(drawn(each, 'el')), /Πάλι Friend 1!/)
+  assert.doesNotMatch(text(drawn(story(), 'el')), /Πάλι/)
+})
+
+test('the arrival names at most the two who came just before you, and says when nobody was there', () => {
+  const at = (arrived: string[]) => one(plan(story({ arrived })), 'arrival')!
+  assert.deepEqual(at(['p1', 'p2', 'p3', 'p4', 'p0']).before.map((b) => [b.who.id, b.rank]), [['p3', 3], ['p4', 4]])
+  assert.deepEqual(at(['p1', 'p0']).before.map((b) => [b.who.id, b.rank]), [['p1', 1]])
+  assert.deepEqual(at(['p0']).before, [])
+  assert.match(text(drawn(story({ arrived: ['p1', 'p2', 'p3', 'p4', 'p0'] }))), /Already there: 4 friends\./)
+  assert.match(text(drawn(story({ arrived: ['p1', 'p2', 'p0'] }))), /Already there: Friend 1 and Friend 2\./)
+  assert.match(text(drawn(story({ arrived: ['p1', 'p0'] }))), /Already there: Friend 1\./)
+  assert.match(text(drawn(story({ arrived: ['p0'] }))), /1st to arrive in the snow ?Nobody was there yet\./)
+  assert.match(text(drawn(story({ arrived: ['p0'] }), 'el')), /Κανένα άτομο δεν ήταν εκεί ακόμα\./)
+})
+
+test('Greek says "Κανένα άτομο", never the masculine "κανείς"', () => {
+  const all = (value: unknown): string[] =>
+    typeof value === 'string' ? [value] : typeof value === 'function' ? (() => { try { return [String(value(0, 0))] } catch { return [] } })() : value && typeof value === 'object' ? Object.values(value).flatMap(all) : []
+  for (const line of all(words.el)) assert.doesNotMatch(line, /[Κκ]ανείς/, line)
+  assert.equal(words.el.rightCount(0, 0), 'Κανένα άτομο δεν έκανε μαντεψιά.')
+})

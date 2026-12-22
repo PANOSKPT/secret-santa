@@ -1,5 +1,6 @@
 // What one person's story says, worked out from the server's answer alone. Nothing here draws: slides.ts does.
 import type { Animal } from '../../api.ts'
+import { extra } from './each.ts'
 
 export type Person = { id: string; name: string; animal: Animal | null }
 
@@ -39,9 +40,9 @@ export type Slide =
   | { kind: 'arrival'; rank: number; before: { who: Person; rank: number }[] }
   | { kind: 'opening'; seconds: number; fastest: 'you' | { who: Figure; seconds: number } }
   | { kind: 'animals'; animal: Animal; mine: Person[]; rest: { animal: Animal; count: number; who: Person }[]; others: 'ones' | 'mixed' | 'none' }
-  | { kind: 'guesses'; santa: Figure; guess: Person | null; count: { all: number; right: number }; each: boolean }
+  | { kind: 'guesses'; santa: Figure; guess: Person | null; count: { all: number; right: number }; each?: boolean }
   | { kind: 'gifts' }
-  | { kind: 'thanks'; from: Person; text: string; again: boolean }
+  | { kind: 'thanks'; from: Person; text: string; again?: boolean }
   | { kind: 'ending'; total: number; crowd: Crowd }
   | { kind: 'share'; stats: Stat[] }
 
@@ -87,18 +88,16 @@ export function plan(story: Story): Slide[] {
 
   const santa = (story.santa && byId.get(story.santa)) || null
   const guess = (story.guess && byId.get(story.guess)) || null
-  // Only the two who had each other get this version, and only while both are still here.
-  const each = santa !== null && story.santa === story.match
-  slides.push({ kind: 'guesses', santa, guess, count: story.guesses ?? { all: 0, right: 0 }, each })
+  slides.push({ kind: 'guesses', santa, guess, count: story.guesses ?? { all: 0, right: 0 } })
 
   if (story.gifts.some((g) => g.id !== me.id)) slides.push({ kind: 'gifts' })
 
   const from = story.match ? byId.get(story.match) : undefined
-  if (from && story.thanks) slides.push({ kind: 'thanks', from, text: story.thanks, again: each })
+  if (from && story.thanks) slides.push({ kind: 'thanks', from, text: story.thanks })
 
   slides.push({ kind: 'ending', total: story.total, crowd: crowd(me, everyone, 'ending') })
   slides.push({ kind: 'share', stats: stats(story, me, mine.length + 1) })
-  return slides
+  return extra?.plan(slides, story) ?? slides
 }
 
 /** Only your own numbers, the same for everyone whatever their story was. */

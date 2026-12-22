@@ -63,23 +63,17 @@ const en = {
         : right === 0 ? `None of the ${all} guesses were right.`
           : right === all ? `All ${all} guesses were right!`
             : `${right} of ${all} guesses ${right === 1 ? 'was' : 'were'} right.`,
-  wait: 'Wait a second...', eachOther: 'You had each other!', cameBack: 'Two gifts went out. Two gifts came right back.',
-  allAlong: {
-    wrong: (guess: string, santa: string) => `You guessed ${guess}. It was ${santa} all along.`,
-    right: (santa: string) => `You guessed ${santa}. You knew it all along.`,
-    none: (santa: string) => `You didn't guess. It was ${santa} all along.`,
-  },
-  fromYou: 'From you', fromThem: (name: string) => `From ${name}`,
 
   gifts: 'What everyone got', vote: 'Tap the funniest one.', voted: 'Voted. Tap another to change it.', yours: 'Your gift',
   votes: (n: number) => (n === 1 ? '1 vote' : `${n} votes`),
   voteFailed: 'Your vote didn’t save. Try again.', giftGone: 'That friend just left, so their gift isn’t here any more.',
 
-  thanks: 'A note from', forYou: 'You were their Santa.', again: (name: string) => `${name} again!`,
+  thanks: 'A note from', forYou: 'You were their Santa.',
 
   endTitle: 'See you next year!',
 
   share: 'Share your Wrapped', shareText: 'It only shows your animal and your numbers.', shareIt: 'Share', save: 'Save picture',
+  noPicture: 'Your picture couldn’t be made on this device. Everything else is still here.',
   picture: 'Your picture to share', poster: 'My Wrapped', file: 'my-wrapped.png',
   stat: {
     arrival: (n: number): [string, string] => [en.ordinal(n), 'to arrive in the snow'],
@@ -99,7 +93,7 @@ const el: typeof en = {
   arrivedLead: 'Η άφιξή σου στο χιόνι ήταν η', arrivedTail: '',
   ordinal: (n: number) => `${n}η`,
   there: (names: string[], count: number) =>
-    count === 0 ? 'Δεν ήταν κανείς εκεί ακόμα.' : names.length === count ? `Ήταν ήδη εκεί: ${list(names, 'και')}.` : `Ήταν ήδη εκεί ${count} άτομα.`,
+    count === 0 ? 'Κανένα άτομο δεν ήταν εκεί ακόμα.' : names.length === count ? `Ήταν ήδη εκεί: ${list(names, 'και')}.` : `Ήταν ήδη εκεί ${count} άτομα.`,
 
   openedLead: 'Άνοιξες το χαρτάκι σου', openedTail: 'μετά την κλήρωση',
   time: (seconds: number) => time(seconds, [[0, 1, 'δευτερόλεπτο', 'δευτερόλεπτα', 'δευτ.', 'δευτ.'], [MINUTE, MINUTE, 'λεπτό', 'λεπτά', 'λεπτό', 'λεπτά'], [HOUR, HOUR, 'ώρα', 'ώρες', 'ώρα', 'ώρες'], [2 * DAY, DAY, 'μέρα', 'μέρες', 'μέρα', 'μέρες']]),
@@ -114,28 +108,22 @@ const el: typeof en = {
 
   santaWas: 'Το χαρτάκι σου το είχε', guessed: (name: string) => `Μάντεψες: ${name}`, guessedRight: 'Σωστή μαντεψιά!',
   rightCount: (right: number, all: number) =>
-    all === 0 ? 'Κανείς δεν έκανε μαντεψιά.'
+    all === 0 ? 'Κανένα άτομο δεν έκανε μαντεψιά.'
       : all === 1 ? (right ? 'Η μόνη μαντεψιά έπεσε μέσα.' : 'Η μόνη μαντεψιά δεν έπεσε μέσα.')
         : right === 0 ? `Καμία από τις ${all} μαντεψιές δεν έπεσε μέσα.`
           : right === all ? `Έπεσαν μέσα και οι ${all} μαντεψιές!`
             : right === 1 ? `Έπεσε μέσα 1 από τις ${all} μαντεψιές.` : `Έπεσαν μέσα ${right} από τις ${all} μαντεψιές.`,
-  wait: 'Μισό λεπτό...', eachOther: 'Ανταλλάξατε δώρα!', cameBack: 'Δύο δώρα έφυγαν. Δύο δώρα γύρισαν πίσω.',
-  allAlong: {
-    wrong: (guess: string, santa: string) => `Μάντεψες: ${guess}. Κι όμως, ήταν ${santa}.`,
-    right: (santa: string) => `Μάντεψες: ${santa}. Το ήξερες από την αρχή!`,
-    none: (santa: string) => `Δεν έκανες μαντεψιά. Ήταν ${santa} από την αρχή.`,
-  },
-  fromYou: 'Από εσένα', fromThem: (name: string) => `Από: ${name}`,
 
   gifts: 'Τα δώρα μας', vote: 'Πάτα το πιο αστείο.', voted: 'Ψήφισες. Πάτα άλλο για αλλαγή.', yours: 'Το δώρο σου',
   votes: (n: number) => (n === 1 ? '1 ψήφος' : `${n} ψήφοι`),
   voteFailed: 'Η ψήφος σου δεν αποθηκεύτηκε. Δοκίμασε ξανά.', giftGone: 'Αυτό το άτομο μόλις έφυγε, οπότε το δώρο του δεν είναι πια εδώ.',
 
-  thanks: 'Σημείωμα από', forYou: 'Το δώρο ήταν από εσένα.', again: (name: string) => `Πάλι ${name}!`,
+  thanks: 'Σημείωμα από', forYou: 'Το δώρο ήταν από εσένα.',
 
   endTitle: 'Τα λέμε του χρόνου!',
 
   share: 'Μοιράσου το Wrapped σου', shareText: 'Δείχνει μόνο το ζωάκι σου και τα νούμερά σου.', shareIt: 'Κοινοποίηση', save: 'Αποθήκευση',
+  noPicture: 'Η εικόνα σου δεν μπόρεσε να φτιαχτεί σε αυτή τη συσκευή. Όλα τα άλλα είναι εδώ.',
   picture: 'Η εικόνα σου για κοινοποίηση', poster: 'Το Wrapped μου', file: 'to-wrapped-mou.png',
   stat: {
     arrival: (n: number): [string, string] => [el.ordinal(n), 'άφιξη στο χιόνι'],
