@@ -211,6 +211,12 @@ async function check(url: string, sizes: [number, number][]) {
         const box = art.getBoundingClientRect()
         if (!box.width) continue
         const isDrawn = await drawn(art)
+        // Sofia, small at the side of the opening, is whole on the screen: no drawn pixel past its right edge.
+        if (art.closest('.w-fastest')) {
+          let cut = 0
+          for (let y = box.top + 0.5; y < box.bottom; y++) for (let x = Math.max(box.left, w) + 0.5; x < box.right; x++) if (isDrawn(x, y)) cut++
+          if (cut) say('the fastest animal is cut by the side of the screen', cut)
+        }
         const className = typeof art.className === 'string' ? art.className : (art.className as SVGAnimatedString).baseVal
         const who = className.split(' ').filter((c) => !['sprite', 'idle', 'still', 'late', 'later', 'w-cheer', 'px'].includes(c)).join('.') || art.parentElement!.className
         for (const b of steps) {

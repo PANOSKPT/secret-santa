@@ -438,6 +438,8 @@
     /* The opening's big words stay on one line, and its clock stands low enough for Sofia and her sign to show over it. */
     .w-a.w-s-opening > .w-slide > .w-say { width: min-content; max-width: none; } .w-a.w-s-opening h1 .w-tail { white-space: nowrap; } /* a short time still leaves the line under it whole */ .w-a.w-s-opening h1 .w-big { white-space: nowrap; }
     .w-a.w-s-opening .w-sign.w-clock i { height: 20px; } .w-a.w-s-opening .w-fastest { --S: 3; }
+    /* Where 8% of the scene is less than half of Sofia and a little air (70px), they and their sign move in together, so Sofia stays whole. */
+    .w-a.w-s-opening .w-land > .w-fastest { left: min(round(92%, 1px), calc(100% - 70px)); } .w-a.w-s-opening .w-land > .w-little { left: min(round(68%, 1px), round(76% - 70px, 1px)); }
     .w-a.w-s-guesses .w-sign.w-happy { translate: -50% 0; }
     /* A long name keeps the column narrow and gets smaller to fit it, so the scene keeps its room. */
     .w-a.w-s-guesses > .w-slide > .w-say:has(.w-long) { max-width: min(36vw, 500px); }
