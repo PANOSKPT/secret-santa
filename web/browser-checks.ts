@@ -148,7 +148,7 @@ test('a friend guesses who has them, changes it, and it is there next time', asy
 
   const guess = () => admin.page.$eval('.guess', (button) => (button as HTMLElement).innerText.replace(/\s+/g, ' ').trim())
   const pick = async (name: string) => {
-    await admin.page.click('.guess')
+    await admin.page.locator('.guess').click()
     await admin.sees('Who do you think has you?')
     await admin.waitForText('Only you will see your guess.')
     assert.deepEqual(await admin.page.$$eval('.cast-list li', (all) => all.map((one) => one.textContent!.trim())), ['Ben', 'Lucy', 'Tom'])
@@ -167,7 +167,7 @@ test('a friend guesses who has them, changes it, and it is there next time', asy
   assert.equal(await guess(), 'Your guess Ben Change')
   assert.deepEqual(asked(), ['GET /api/guess', 'POST /api/guess', 'GET /api/guess', 'POST /api/guess'])
 
-  await admin.page.click('.guess')
+  await admin.page.locator('.guess').click()
   await admin.page.waitForSelector('.cast-list [aria-pressed=true]')
   assert.equal(await admin.page.$eval('.cast-list [aria-pressed=true]', (one) => one.textContent!.trim()), 'Ben')
   await admin.press('Back')
@@ -184,12 +184,41 @@ test('a friend guesses who has them, changes it, and it is there next time', asy
 
   // Someone leaves while the list is open.
   const leaver = match === 'Lucy' ? 'Tom' : 'Lucy'
-  await admin.page.click('.guess')
+  await admin.page.locator('.guess').click()
   await admin.sees('Who do you think has you?')
   await db.query('delete from auth.users where email = $1', [`${leaver.toLowerCase()}@example.com`])
   await admin.press(leaver)
   await admin.waitForText('They’re not in the draw anymore.')
   assert.deepEqual(await admin.page.$$eval('.cast-list li', (all) => all.map((one) => one.textContent!.trim())), ['Ben', 'Lucy', 'Tom'].filter((name) => name !== leaver))
+})
+
+test('the match comes up after the card, “Hide it” brings the card down, and a last row of friends is centered', async () => {
+  const admin = await joinAdmin()
+  await addPeople('Ben', 'Lucy', 'Tom', 'Zoe', 'Rob')
+  await drawNames(admin)
+  await admin.press('My gift')
+  await admin.sees('Your match is ready')
+  /** What moves by itself in the frame after a tap, without the loops. */
+  const moves = (selector: string, screen: string) => admin.page.evaluate(async (selector, screen) => {
+    document.querySelector<HTMLElement>(selector)!.click()
+    while (document.getElementById('app')!.dataset.screen !== screen) await new Promise(requestAnimationFrame)
+    await new Promise(requestAnimationFrame)
+    return document.getAnimations()
+      .filter((a) => a.effect!.getTiming().iterations === 1 && !(a.effect as KeyframeEffect).target!.closest('.btn'))
+      .map((a) => (a.effect as KeyframeEffect).target!.className.split(' ')[0]).sort()
+  }, selector, screen)
+  assert.deepEqual(await moves('[data-do=open]', 'match'), ['lead', 'name', 'snow', 'stage'])
+  await admin.page.waitForFunction(() => !document.getElementById('app')!.hasAttribute('data-from')) // or turning the phone brings it up again
+  assert.deepEqual(await moves('.btn[data-do=home]', 'curtain'), ['curtain'])
+  await admin.page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }])
+  assert.deepEqual(await moves('[data-do=open]', 'match'), [])
+  assert.deepEqual(await moves('.btn[data-do=home]', 'curtain'), [])
+
+  await admin.press('Show me')
+  await admin.page.locator('.guess').click()
+  await admin.sees('Who do you think has you?')
+  const [left, right] = await admin.page.$$eval('.cast-list li', (all) => [all[3]!.getBoundingClientRect().left, innerWidth - all[4]!.getBoundingClientRect().right])
+  assert.ok(Math.abs(left! - right!) < 2, `the last two of five friends stand in the middle, not ${left} and ${right} from the sides`)
 })
 
 test('a new draw while guessing goes back to the curtain', async () => {
@@ -937,6 +966,8 @@ async function fits(visitor: Visitor, screen: string) {
   const { hasTouch, isMobile } = page.viewport()!
   for (const [width, height] of SIZES) {
     await page.setViewport({ width, height, hasTouch, isMobile })
+    // A card that is still rising cannot be tapped yet, and one rises again when a wide window becomes a phone.
+    await page.evaluate(() => Promise.allSettled(document.getAnimations().filter((a) => a.effect?.getTiming().iterations === 1).map((a) => a.finished)))
     const wrong = await page.evaluate(() => {
       const found: string[] = []
       const root = document.querySelector('dialog[open]') ?? document.querySelector('.curtain') ?? document.getElementById('app')!
@@ -994,8 +1025,6 @@ for (const language of ['en', 'el'] as const) {
     const dialog = async (visitor: Visitor, selector: string) => {
       await visitor.page.locator(selector).click()
       await visitor.page.waitForSelector('dialog[open]')
-      // A card that is still rising cannot be tapped yet.
-      await visitor.page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished)))
       await fits(visitor, `the dialog of ${selector}`)
       await visitor.page.keyboard.press('Escape')
     }

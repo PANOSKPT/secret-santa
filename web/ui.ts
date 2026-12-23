@@ -41,6 +41,7 @@ export function show(name: string, draw: () => Html, { keep, after }: Options = 
   const focusedId = keep && document.activeElement?.id
   for (const open of document.querySelectorAll<HTMLDialogElement>('body > dialog')) open.close()
   if (app.dataset.screen !== name) arrived(name)
+  app.dataset.from = app.dataset.screen ?? '' // for the styles that carry one screen into the next
   app.dataset.screen = name
   app.innerHTML = draw().text
   // The phone's browser bar takes the screen's sky color.
@@ -55,6 +56,9 @@ export function show(name: string, draw: () => Html, { keep, after }: Options = 
   ;(target as HTMLElement | null)?.focus({ preventScroll: true })
   after?.()
 }
+
+// Once the match is up, turning the phone does not bring it up again.
+app.addEventListener('animationend', ({ animationName }) => animationName === 'come-up' && delete app.dataset.from)
 
 /** The same screen in the language the page has now. What was typed or picked stays. */
 export function redraw() {
