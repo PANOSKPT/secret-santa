@@ -19,6 +19,7 @@ Sky `#7cc8ff`, coral `#ff8d7d`, lilac `#c3a6ff`, lime `#c5ec4b`, pink `#ff9bd2`,
 
 Bricolage Grotesque for Latin letters and Moderustic for Greek, both cut to what the site needs. Moderustic has the same heavy, narrow shapes with notched joins.
 One 8 KB file holds all its weights, and browsers download it only when a page shows Greek. The licences are in `fonts/OFL-Bricolage.txt` and `fonts/OFL-Moderustic.txt`.
+To cut a new version of a font the same way (fonttools): `pyftsubset in.woff2 --unicodes='*' --layout-features=kern,mark,mkmk,ccmp,locl,tnum --name-IDs='*' --flavor=woff2 --output-file=out.woff2`. Fractions, old-style digits and other extras the site never uses are left out.
 
 ## Languages
 
