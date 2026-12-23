@@ -31,7 +31,7 @@ async function join(name: string, animal = 'bear') {
   await friend.press('Continue with Google')
   await friend.sees('Who are you?')
   await friend.page.click('.pick')
-  await friend.page.click(`[value=${animal}]`)
+  await friend.page.locator(`[value=${animal}]`).click()
   await friend.press('That’s me')
   return friend
 }
@@ -293,7 +293,7 @@ test('settings change the name, log out and delete the account', async () => {
   await ben.press('Settings')
   await ben.type('[name=name]', 'Benny')
   await ben.page.click('.pick')
-  await ben.page.click('[value=penguin]')
+  await ben.page.locator('[value=penguin]').click()
   await ben.press('Save')
   await ben.waitForText('Saved.')
   assert.deepEqual((await db.query('select name, animal from public.members')).rows, [{ name: 'Benny', animal: 'penguin' }])
@@ -597,6 +597,34 @@ test('switching the language before login loses nothing and checks nothing again
   await giannis.sees('Πώς σε λένε;')
 })
 
+test('a sheet rises, goes back down without holding up the page, and reaches both edges of a wide phone', async () => {
+  const ben = await visit('Ben', '/', { width: 430, height: 932 })
+  await ben.type('[name=password]', PASSWORD)
+  await ben.press('Let me in')
+  await ben.press('Continue with Google')
+  await ben.sees('Who are you?')
+  /** Where the sheet's snow is, in the frame after a tap and once it stands still. */
+  const opening = () => ben.page.evaluate(async () => {
+    document.querySelector<HTMLElement>('.pick')!.click()
+    await new Promise(requestAnimationFrame)
+    const box = () => document.querySelector('dialog[open] .snow')!.getBoundingClientRect()
+    const first = box().top
+    await Promise.all(document.getAnimations().filter((a) => a.effect!.getTiming().iterations === 1).map((a) => a.finished))
+    return { rises: first - box().top > 100, left: box().left, right: innerWidth - box().right }
+  })
+  const closing = () => ben.page.evaluate(() => {
+    const sheet = document.querySelector<HTMLDialogElement>('dialog[open]')!
+    sheet.querySelector<HTMLElement>('.round')!.click()
+    return { open: sheet.open, shown: getComputedStyle(sheet).display !== 'none', touchable: getComputedStyle(sheet).pointerEvents !== 'none', behind: !!document.elementFromPoint(215, 300)!.closest('#app .screen') }
+  })
+  assert.deepEqual(await opening(), { rises: true, left: 0, right: 0 })
+  assert.deepEqual(await closing(), { open: false, shown: true, touchable: false, behind: true })
+  await ben.page.waitForFunction(() => getComputedStyle(document.querySelector('dialog.picker')!).display === 'none')
+  await ben.page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }])
+  assert.deepEqual(await opening(), { rises: false, left: 0, right: 0 })
+  assert.equal((await closing()).shown, false)
+})
+
 const bigAnimal = (visitor: Visitor) => visitor.page.$eval('.pick .sprite', (sprite) => sprite.classList[1])
 const pickerOpen = (visitor: Visitor) => visitor.page.$eval('#picker', (picker) => (picker as HTMLDialogElement).open)
 const focused = (visitor: Visitor) => visitor.page.evaluate(() => (document.activeElement as HTMLInputElement).value)
@@ -610,7 +638,7 @@ test('the animal picker opens, picks and saves with a finger or a keyboard', asy
   assert.equal(await bigAnimal(maya), 'gift', 'nobody is given an animal they did not pick')
   await maya.press('That’s me')
   await maya.page.waitForSelector('#picker[open]')
-  await maya.page.click('[value=fox]')
+  await maya.page.locator('[value=fox]').click()
   assert.equal(await pickerOpen(maya), false)
   assert.equal(await bigAnimal(maya), 'fox')
   await maya.press('That’s me')
@@ -624,7 +652,7 @@ test('the animal picker opens, picks and saves with a finger or a keyboard', asy
   await ben.press('Settings')
   assert.equal(await bigAnimal(ben), 'cat')
   await ben.page.click('.pick')
-  await ben.page.click('[value=owl]')
+  await ben.page.locator('[value=owl]').click()
   assert.equal(await pickerOpen(ben), false)
   assert.equal(await bigAnimal(ben), 'owl')
 
@@ -655,7 +683,7 @@ test('a language chosen in settings applies at once and follows the account to a
   await ben.press('Settings')
   await ben.type('[name=name]', 'Βαγγέλης')
   await ben.page.click('.pick')
-  await ben.page.click('[value=bear]')
+  await ben.page.locator('[value=bear]').click()
   await ben.press('Ελληνικά')
   await ben.sees('Ρυθμίσεις')
   assert.equal(await valueOf(ben, '[name=name]'), 'Βαγγέλης')
@@ -876,7 +904,7 @@ test('someone new never gets the news, because they just picked from every anima
   await maya.press('Continue with Google')
   await maya.sees('Who are you?')
   await maya.page.click('.pick')
-  await maya.page.click('[value=fox]')
+  await maya.page.locator('[value=fox]').click()
   await maya.press('That’s me')
   await maya.sees('Knock, knock')
   await new Promise((done) => setTimeout(done, 500))
@@ -1056,13 +1084,13 @@ for (const language of ['en', 'el'] as const) {
     await friend.type('[name=name]', LONGER)
     await dialog(friend, '.pick')
     await friend.page.click('.pick')
-    await friend.page.click('[value=bunny]')
+    await friend.page.locator('[value=bunny]').click()
     await press(friend, button, 'approval')
 
     const admin = await visit('Ada', '/', { language, touch: false })
     await signIn(admin)
     await admin.page.click('.pick')
-    await admin.page.click('[value=reindeer]')
+    await admin.page.locator('[value=reindeer]').click()
     await press(admin, button, 'waiting')
     await press(admin, '[data-do=admin]', 'admin-people')
     await press(admin, '[data-do=approve]', 'admin-people')

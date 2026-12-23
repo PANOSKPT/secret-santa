@@ -152,7 +152,7 @@ type Question = {
 /** Asks first. It closes when `run` shows the next page, and stays open with the problem when that fails. */
 export function ask(question: Question) {
   actions.confirm = question.run
-  dialog.innerHTML = html`${sprite(question.animal ?? state.me!.animal, question.mood)}
+  dialog.innerHTML = html`<div class="rider">${sprite(question.animal ?? state.me!.animal, question.mood)}</div>
     <form class="snow" data-do="confirm"><h2 id="dialog-title">${question.title}</h2><p>${question.text}</p>
     ${question.field}<button class="btn">${question.yes}</button>
     <button type="button" class="btn plain" data-do="close" ${question.careful && html`autofocus`}>${question.no}</button></form>`.text

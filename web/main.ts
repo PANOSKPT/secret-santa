@@ -359,11 +359,11 @@ function openNews() {
 const offerNews = () => isNew() && openNews()
 
 /** One update on a page. Someone logged out gets neither its button nor Share. */
-function updateCard(entry: News, i: number, { fresh = false, member = true } = {}) {
+function updateCard(entry: News, { fresh = false, member = true } = {}) {
   const day = new Intl.DateTimeFormat(language() === 'el' ? 'el' : 'en-GB', { day: 'numeric', month: 'long' })
   const { title, text } = entry[language()]
   const date = entry.date ?? today()
-  return html`<li class="news" style="--i:${i}"><article aria-labelledby="update-${entry.id}"><header>${fresh && sticker()}${cast(entry)}</header>
+  return html`<li class="news"><article aria-labelledby="update-${entry.id}"><header>${fresh && sticker()}${cast(entry)}</header>
     <div class="snow"><time datetime="${date}">${day.format(new Date(`${date}T12:00`))}</time>
     <h2 id="update-${entry.id}" tabindex="-1">${title}</h2><p>${text}</p>${member && html`${newsAction(entry)}${shareButton(entry)}`}</div></article></li>`
 }
@@ -375,14 +375,14 @@ function updatesScreen(linked?: News) {
   rememberNews()
   show('updates', () => scene('sky', html`<div class="bar"><button class="round" data-do="${linked ? 'home' : 'backFromUpdates'}" aria-label="${words().back}">${icon('back')}</button></div>
     <div class="top"><h1 tabindex="-1">${words().updates}</h1>${sprite('owl', 'idle')}</div>
-    <div class="snow"><ol class="updates" role="list">${news.map((entry, i) => updateCard(entry, i, { fresh: i === 0 && fresh }))}</ol></div>`, 'long reading'),
+    <div class="snow"><ol class="updates" role="list">${news.map((entry, i) => updateCard(entry, { fresh: i === 0 && fresh }))}</ol></div>`, 'long reading'),
     { after: () => linked && document.getElementById(`update-${linked.id}`)!.focus() })
 }
 
 /** A share link opened by someone logged out shows only that update, which holds nothing private, and the way in. */
 const sharedScreen = (entry: News) =>
   show('shared', () => scene('sky', html`<div class="top"><h1 tabindex="-1">Secret Santa</h1>${sprite('owl', 'idle')}</div>
-    <div class="snow"><ol class="updates" role="list">${updateCard(entry, 0, { member: false })}</ol>
+    <div class="snow"><ol class="updates" role="list">${updateCard(entry, { member: false })}</ol>
     <button class="btn" data-do="enter">${words().joinOrLogIn}</button>${languageSwitch()}</div>`, 'long reading'))
 
 /** What was typed or picked in Settings before opening Updates, so coming back loses nothing. */

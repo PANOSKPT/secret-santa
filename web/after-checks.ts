@@ -103,7 +103,7 @@ test('a friend answers, changes it, and sees the story once the admin opens it',
   assert.doesNotMatch(await admin.text(), /frog/)
   await admin.press('Open Wrapped')
   await admin.waitForText('2 people didn’t say what they got yet.')
-  await admin.page.click('dialog .btn')
+  await admin.page.locator('dialog .btn').click()
   await admin.sees('Wrapped is open')
 
   // Bob still has the form open. Saving now takes him to the story.
@@ -410,7 +410,7 @@ test('stepping back returns friends to their match, and the story stays closed u
   await bob.sees('How was your gift?')
   await bob.type('#got', 'Typed and not saved')
   await admin.press('Ένα βήμα πίσω')
-  await admin.page.click('dialog .btn')
+  await admin.page.locator('dialog .btn').click()
   await admin.sees('Η κλήρωση έγινε')
   await bob.press('Save')
   await bob.sees('Your match is ready')
