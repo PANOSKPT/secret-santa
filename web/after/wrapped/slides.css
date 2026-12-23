@@ -233,7 +233,7 @@
 /* The gifts: every card in place and still, with everyone looking over the top of theirs */
 .w-a.w-s-gifts h1 { font-size: clamp(36px, 10.6vw, 46px); }
 .w-bank { position: relative; z-index: 1; flex: 1; min-height: 0; overflow-y: auto; touch-action: pan-y; /* it scrolls up and down, and a sideways swipe still moves the story */ display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; align-content: space-evenly; padding: 8px var(--gap) 16px; }
-.w-bank li { display: grid; } .w-a .w-bank.w-voted { --at: .15s; } /* the animals with the most votes cheer as the counts land */
+.w-bank li { display: grid; } .w-bank li:last-of-type:nth-of-type(odd) { grid-column: 1 / -1; } /* no hole beside a last card on its own */ .w-a .w-bank.w-voted { --at: .15s; } /* the animals with the most votes cheer as the counts land */
 .w-a .w-bank > .w-flurry { z-index: 0; } .w-a .w-bank li { position: relative; z-index: 1; }
 .w-pickable { position: relative; display: flex; flex-direction: column; padding: 0; border: 0; background: none; text-align: left; }
 .w-pickable:focus-visible { outline: none; box-shadow: none; } .w-pickable:focus-visible .w-card { outline: 3px solid var(--ink); outline-offset: 3px; }
@@ -332,7 +332,7 @@
 .w-a .w-steps button:active, .w-a .w-quit:active, .w-a .w-two .btn:active { transform: scale(.9); transition-duration: .05s; }
 .w-a .w-pickable:active { transform: scale(.95); transition-duration: .05s; }
 
-.w-a .w-steps .btn { flex: 1; max-width: 280px; margin-left: auto; font-size: 20px; }
+.w-a .w-steps .btn { flex: 1; margin-left: auto; font-size: 20px; } /* on an upright phone it fills the row: all of it on the first slide, which has no Back */
 @media (max-width: 379px), (max-height: 656px) {
   .w-a { --L: 5; --M: 3; --S: 2; --P: 3; --g: 4; } .w-a.w-s-ending { --M: 2; --S: 2; } .w-a .w-huh, .w-moon { --s: 3; }
   .w-a h1 { font-size: 34px; } .w-a h1 .w-lead { font-size: 18px; margin-bottom: 4px; } .w-a h1 .w-big { font-size: 76px; } .w-a.w-s-opening h1 .w-big { font-size: 52px; } .w-a h1 .w-tail { font-size: 25px; }
@@ -364,7 +364,9 @@
   .w-sign.w-little { z-index: 1; } .w-sign.w-little b { font-size: 32px; } .w-sign.w-little i { height: 34px; }
   .w-surprise, .w-cap { --s: 6; } .w-a.w-s-guesses h1 { font-size: 132px; } .w-a.w-s-guesses.w-gone-santa h1 { font-size: 84px; } .w-surprise .w-out { height: 560px; }
   .w-a.w-s-gifts h1 { font-size: 72px; } :lang(el) .w-a.w-s-animals h1 .w-big { margin-bottom: 26px; }
-  .w-bank { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 24px; align-content: center; } .w-a.w-s-gifts { --ps: 3; } .w-card { font-size: 20px; padding: 12px 16px 16px; } .w-card small { font-size: 18px; } .w-pickable em { font-size: 24px; }
+  .w-bank { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 24px; align-content: center; } .w-bank li:last-of-type:nth-of-type(odd) { grid-column: auto; }
+  .w-bank:has(li:last-of-type:is(:nth-of-type(3), :nth-of-type(5), :nth-of-type(6), :nth-of-type(9))) { grid-template-columns: repeat(3, minmax(0, 1fr)); } /* 3, 5, 6 and 9 gifts fill rows of three better */
+  .w-a.w-s-gifts { --ps: 3; } .w-card { font-size: 20px; padding: 12px 16px 16px; } .w-card small { font-size: 18px; } .w-pickable em { font-size: 24px; }
   /* With the animals the counts stand low on their heads, so the list needs no room above; without them the counts stay big, over a taller strip. */
   .w-a .w-bank:not(.w-fit2) { padding-top: 8px; } @media (max-height: 676px) { .w-a .w-bank:not(.w-fit2) { padding-top: 2px; } } .w-a .w-bank.w-fit2:not(.w-fit3) { --strip: 16px; } .w-a .w-bank.w-fit2:not(.w-fit3) .w-pickable em { top: -16px; padding: 3px 8px 4px; font-size: 18px; }
   .w-bubble { position: absolute; top: 300px; left: var(--gap); margin: 0; font-size: 26px; padding: 22px 28px 26px; max-width: min(600px, 48%); transform-origin: 100% 50%; }
@@ -491,7 +493,7 @@
 @media (min-width: 1000px) and (min-height: 556px) { .w-a .w-sharing .w-eject { --most: .56; align-self: stretch; align-content: center; } }
 /* On phones the title keeps to one line and the gaps are small, so the picture gets the room. */
 @media (max-width: 999.98px), (max-height: 555.98px) {
-  .w-a .w-sharing { gap: 10px; padding-bottom: 26px; } .w-a .w-sharing .w-eject { --most: .56; }
+  .w-a .w-sharing { gap: 10px; padding-bottom: 26px; } .w-a .w-sharing .w-eject { --most: min(.72, tan(atan2(100cqw - 60px, 540px))); }
   .w-a .w-sharing h1 { font-size: min(7.9vw, 34px); white-space: nowrap; } :lang(el) .w-a .w-sharing h1 { font-size: min(7.2vw, 31px); }
   .w-a .w-sharing .w-say p { margin-top: 4px; font-size: min(4.1vw, 17px); }
 }
@@ -560,7 +562,7 @@
   @container land (max-width: 300px) { .w-a.w-s-arrival .w-actor.w-L { left: round(30%, 1px); } .w-a.w-s-arrival .w-actor.w-T { left: round(57%, 1px); } .w-a.w-s-arrival .w-actor.w-T ~ .w-actor.w-T { left: round(86%, 1px); } }
   .w-a .w-floor { height: 68px; }
   /* Back and Next a little lower than the snow's edge, so the feet and labels standing on it stay clear of them. */
-  .w-a .w-steps { bottom: 8px; } .w-a .w-steps .round { width: 48px; height: 48px; } .w-a .w-steps .btn { min-height: 0; height: 48px; padding-block: 0; }
+  .w-a .w-steps { bottom: 8px; } .w-a .w-steps .round { width: 48px; height: 48px; } .w-a .w-steps .btn { max-width: 280px; min-height: 0; height: 48px; padding-block: 0; }
   .w-a.w-s-ending h1 { font-size: clamp(34px, 6vw, 56px); }
   /* The animals: three rows where they fit, and below that your own row steps out, since the words say who you are with. */
   .w-a.w-s-animals > .w-slide { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }

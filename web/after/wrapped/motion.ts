@@ -51,7 +51,7 @@ export function play(kit: Kit, lang: Language, steps: Step[], hooks: Hooks): Pla
       <div class="w-a ${looks} w-looks"><div class="w-slide">${inner}</div></div>
       <div class="w-marks" role="img" aria-label="${w.step(step.mark + 1, marks)}">${Array.from({ length: marks }, (_, i) => html`<i class="${i <= step.mark && 'w-on'}"></i>`)}</div>
       <button class="round w-quit" data-story="close" aria-label="${w.close}">${icon('cross')}</button>
-      <div class="w-steps">${step.mark ? html`<button class="round" data-story="back" aria-label="${w.back}">${icon('back')}</button>` : html`<span></span>`}
+      <div class="w-steps">${step.mark > 0 && html`<button class="round" data-story="back" aria-label="${w.back}">${icon('back')}</button>`}
         <button class="btn w-forward" data-story="next">${next ?? w.next}</button></div>
     </section>` }
   }
