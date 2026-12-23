@@ -641,6 +641,26 @@ test('an empty field is explained in the language of the page', async () => {
   await friend.sees('Αυτό είναι!')
 })
 
+test('a button sinks under a finger or mouse, and stands still with reduced motion', async () => {
+  const maya = await visit('Maya', '/', { touch: false })
+  await maya.sees('What’s the secret word?')
+  const held = async (button: string, reduce: boolean) => {
+    await maya.page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: reduce ? 'reduce' : 'no-preference' }])
+    await maya.page.hover(button)
+    await maya.page.mouse.down()
+    await new Promise((done) => setTimeout(done, 200))
+    const { transform } = await maya.page.$eval(button, (el) => ({ transform: getComputedStyle(el).transform }))
+    // Let go beside it, so nothing is sent.
+    await maya.page.mouse.move(1, 1)
+    await maya.page.mouse.up()
+    await new Promise((done) => setTimeout(done, 500)) // it springs back
+    return transform
+  }
+  assert.equal(await held('.languages [data-id=el]', false), 'matrix(0.95, 0, 0, 0.95, 0, 0)')
+  assert.equal(await held('.btn', false), 'matrix(0.97, 0, 0, 0.97, 0, 0)', 'a wide one sinks less under a mouse')
+  assert.equal(await held('.btn', true), 'none')
+})
+
 test('with a mouse or keyboard the curtain opens without swiping', async () => {
   const admin = await joinAdmin()
   await addPeople('Ben', 'Lucy')

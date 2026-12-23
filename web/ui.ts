@@ -113,6 +113,8 @@ document.addEventListener('click', (event) => {
   const button = (event.target as Element).closest<HTMLElement>('button[data-do]')
   if (button) run(button, actions[button.dataset.do!]!)
 })
+// Safari on an iPhone shows a pressed button (:active) only on a page that listens for touches.
+document.addEventListener('touchstart', () => {}, { passive: true })
 document.addEventListener('submit', (event) => {
   event.preventDefault()
   const form = event.target as HTMLFormElement
