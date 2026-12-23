@@ -34,6 +34,7 @@ type Options = {
   after?: () => void
 }
 let redrawScreen = () => {}
+let drawn: (() => Html) | undefined
 
 /** Swaps the page and moves focus to it. */
 export function show(name: string, draw: () => Html, { keep, after }: Options = {}) {
@@ -44,6 +45,9 @@ export function show(name: string, draw: () => Html, { keep, after }: Options = 
   app.dataset.from = app.dataset.screen ?? '' // for the styles that carry one screen into the next
   app.dataset.screen = name
   app.innerHTML = draw().text
+  // A new note comes up. In another language it is the same one, so it stands still.
+  if (draw !== drawn) app.querySelector('.note[role=status]')?.classList.add('arrived')
+  drawn = draw
   // The phone's browser bar takes the screen's sky color.
   const sky = app.querySelector<HTMLElement>('.screen')?.style.getPropertyValue('--sky')
   if (sky) document.querySelector('meta[name=theme-color]')!.setAttribute('content', sky)

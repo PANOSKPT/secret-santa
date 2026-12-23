@@ -311,6 +311,24 @@ test('settings change the name, log out and delete the account', async () => {
   assert.equal((await db.query('select from auth.users')).rows.length, 0)
 })
 
+test('“Saved” comes up once, and stands still when only the language changes', async () => {
+  const ben = await join('Ben')
+  await ben.page.locator('[data-do=logout]').wait()
+  await db.query(`update public.members set status = 'approved'`)
+  await ben.page.reload()
+  await ben.press('Settings')
+  await ben.press('Save')
+  const note = () => ben.page.waitForSelector('.note').then((note) => note!.evaluate((el) => getComputedStyle(el).animationName))
+  assert.equal(await note(), 'arrive')
+  await ben.press('Ελληνικά')
+  await ben.waitForText('Αποθηκεύτηκε.')
+  assert.equal(await note(), 'none')
+  await ben.page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }])
+  await ben.press('Αποθήκευση')
+  await ben.page.waitForSelector('.note.arrived')
+  assert.equal(await note(), 'none')
+})
+
 test('a name with HTML in it is shown as text', async () => {
   const name = '<img src=x onerror=alert(1)>'
   const admin = await joinAdmin()
