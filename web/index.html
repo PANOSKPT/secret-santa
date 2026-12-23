@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#7cc8ff">
+<!-- Asks who is here while the script is still on its way. main.ts gets this answer from its own first request. -->
+<link rel="preload" href="/api/me" as="fetch" crossorigin>
 <script src="/language.js"></script>
 <title>Secret Santa</title>
 <!-- What Instagram, WhatsApp and others show for a link. The picture is drawn by design/preview.html. Share links to updates get their own, see share-pages.ts. -->
