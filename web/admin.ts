@@ -177,8 +177,8 @@ async function load() {
   more = data.page ? await import(/* @vite-ignore */ data.page) : undefined
 }
 async function open(tab: Tab, message?: string) {
-  await load()
-  if (tab === 'activity') {
+  if (tab !== 'activity') await load()
+  else {
     const { page, ...data } = await api<Activity & { page: string }>('GET /api/admin/activity')
     activity = { page: await import(/* @vite-ignore */ page), data }
   }
