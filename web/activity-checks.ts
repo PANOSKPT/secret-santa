@@ -202,7 +202,7 @@ for (const language of ['en', 'el'] as const) test(`the Analytics page fits ever
   for (const name of ['Bob', 'Dan']) await phones[name]!.send('POST /api/match')
   await phones.Bob!.send('POST /api/guess', { id: ids.Dan })
   await phones.Bob!.send('POST /api/seen', { seen: ['home', 'match'] })
-  await db.query(`insert into activity (member_id, day, phone, visits, home, last_at) select $1, current_date - n, n % 2 = 0, 12, 1234, now() - n * interval '1 day' from generate_series(1, 20) n`, [ids.Dan])
+  await db.query(`insert into activity (member_id, day, phone, visits, home, last_at) select $1, (now() at time zone 'Europe/Athens')::date - n, n % 2 = 0, 12, 1234, now() - n * interval '1 day' from generate_series(1, 20) n`, [ids.Dan])
   await show('drawn', en ? ['Opened their match 2 of 5', 'Made a guess 1 of 5', 'Not here since counting began', 'Last here today at', 'Last here yesterday'] : ['Μάντεψαν 1 από 5', 'σήμερα στις', 'χθες'])
 
   await step(phones.Ada!, 'drawn', 'gifts')
