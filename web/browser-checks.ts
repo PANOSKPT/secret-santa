@@ -369,6 +369,27 @@ test('the draw explains every problem and cannot start', async () => {
   await problem('The blocked pairs leave no way to match everyone.')
 })
 
+test('the knob of an admin switch slides after a tap, and stands still when the page is opened', async () => {
+  const admin = await joinAdmin()
+  await admin.press('Admin')
+  await admin.press('Draw')
+  await admin.page.waitForSelector('[role=switch]')
+  const knob = (id: string) => admin.page.$eval(id, (el) => getComputedStyle(el.querySelector('.knob')!, '::after').animationName)
+  const id = await admin.page.$eval('[role=switch]', (el) => `#${el.id}`)
+  const turn = async (to: boolean) => {
+    await admin.page.locator(id).click()
+    await admin.page.waitForSelector(`${id}[aria-checked=${to}]`)
+  }
+  assert.equal(await knob(id), 'none')
+  await turn(false)
+  assert.equal(await knob(id), 'knob')
+  await turn(true)
+  assert.equal(await knob(id), 'knob')
+  await admin.page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }])
+  await turn(false)
+  assert.equal(await knob(id), 'none')
+})
+
 test('the admin sets pairs, removes someone, changes the password and reveals the matches', async () => {
   const admin = await joinAdmin()
   const [ben, lucy] = (await addPeople('Ben', 'Lucy', 'Tom', 'Zoe')) as [string, string]

@@ -183,6 +183,15 @@ h2 + * { margin-top: 10px; }
 .switch[aria-checked=true] i.knob { background: var(--sky); }
 .switch[aria-checked=true] i.knob::after { left: 25px; }
 .switch[aria-checked=false] .face { opacity: .45; }
+/* After a tap the page is drawn again, so the new knob starts from the old side. */
+@media (prefers-reduced-motion: no-preference) {
+  .switch.flipped i.knob::after { --from: -22px; animation: knob .22s var(--settle); }
+  .switch.flipped[aria-checked=false] i.knob::after { --from: 22px; }
+  .switch.flipped .face { --was: .45; animation: face .22s ease-out; }
+  .switch.flipped[aria-checked=false] .face { --was: 1; }
+}
+@keyframes knob { from { translate: var(--from) 0; } }
+@keyframes face { from { opacity: var(--was); } }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .seg { display: flex; border: var(--line); border-radius: 24px; overflow: hidden; }
 .seg label { position: relative; flex: 1; }

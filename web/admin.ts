@@ -261,6 +261,7 @@ Object.assign(actions, {
     const id = idOf(button)
     if (!out.delete(id)) out.add(id)
     chooser(undefined, true)
+    document.getElementById(`in-${id}`)!.classList.add('flipped') // its knob slides
   },
 
   chooseAgain() {
