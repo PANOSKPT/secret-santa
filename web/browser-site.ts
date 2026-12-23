@@ -44,6 +44,9 @@ const headerRules = readFileSync(new URL('_headers', dist), 'utf8')
     return { prefix: path!.replace('*', ''), headers: lines.map((line) => line.trim().split(/: (.*)/).slice(0, 2) as [string, string]) }
   })
 
+/** What the browsers sent, in order. */
+export const received: { route: string; body: string }[] = []
+
 const server = createServer(async (request, response) => {
   const url = new URL(request.url!, site)
   if (url.pathname.startsWith('/api/')) {
@@ -51,6 +54,7 @@ const server = createServer(async (request, response) => {
     const headers = new Headers(request.headers as Record<string, string>)
     headers.set('cf-connecting-ip', '203.0.113.7')
     const body = chunks.length ? Buffer.concat(chunks) : undefined
+    received.push({ route: `${request.method} ${url.pathname}`, body: String(body ?? '') })
     const reply = await worker.fetch(new Request(url, { method: request.method, headers, body }), env, { waitUntil() {} })
     response.writeHead(reply.status, { 'content-type': reply.headers.get('content-type') ?? 'application/json', 'set-cookie': reply.headers.getSetCookie() })
     return response.end(await reply.text())

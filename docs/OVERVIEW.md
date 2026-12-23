@@ -49,6 +49,8 @@ The phone never talks to Supabase or Resend. Everything goes through our server,
 
 **The guess.** After opening their match, a friend can guess who has them, and change it. The list is everyone else in the draw. The site never says whether a guess is right. A new draw clears every guess, and someone who leaves takes along their own guess and any guess of them.
 
+**Counting visits.** The browser notes the names of the main screens someone opens and sends them in small batches: at most 4 requests a minute, and nothing while they only look. The server knows who it is from the login, and the database drops every name that is not on its list or not open yet. It keeps one row per friend, day, and phone or PC, and deletes it after 90 days. The admin's Analytics page shows this by name, with the steps each friend has done. A step is remembered apart from the guess or vote behind it. Otherwise, when someone leaves and the guesses of them go, the page would show who had guessed them.
+
 **Someone leaves after the draw.** Their data is deleted at once. The person who was buying for them takes over the leaver's match, and gets an email. If the leaver and someone else had to buy for each other, two people's matches change instead. Everyone else's stays the same. If no fix respects the rules, the admin gets an email to draw again.
 
 **The daily check.** Every day at 08:00 UTC (10:00 in Greece in winter, 11:00 in summer) the server checks that the database and Google login answer. If they don't, it waits a minute and tries again, then emails the admin once a day until they work.
@@ -62,7 +64,8 @@ The phone never talks to Supabase or Resend. Everything goes through our server,
 | Names and animals | Everyone in their draw, once they open their match | Everyone | Everyone |
 | Email addresses | Only their own, in their Google account | Everyone | Everyone |
 | Matches | Only their own | Hidden. [The secret sauce](../README.md#the-small-print) has the details | Everything |
-| Guesses | Only their own | Hidden | Everything |
+| Guesses | Only their own | Hidden. Only that one was made | Everything |
+| Visits and steps | Nothing, not even their own | Everyone's | Everything |
 | Group password | Whoever was given it | Can change it, cannot read it | Cannot read it |
 
 The database enforces the friend column by itself. A friend who found a way to ask it directly would still get only their own rows, and the names in their draw.
@@ -97,6 +100,7 @@ The database enforces the friend column by itself. A friend who found a way to a
 |---|---|---|
 | Server requests | 100,000 a day | One waiting page open all day uses about 5,800. Pages in the background stop asking |
 | Pages, pictures and fonts | Free and unlimited | |
+| Counting visits | Uses the same 100,000 | About 10 requests a day per friend, each one small write in the database. Even 30 friends make about 300 |
 | Computing time | 10 ms per request | Measured only on this computer. A draw with impossible rules is the heaviest job |
 | Calls to other services | 50 per request | We use fewer than 15 |
 | Logs | Up to 7 days | |
@@ -141,7 +145,7 @@ Current iPhones, Android phones and PCs. An iPhone needs iOS 15.4 or newer. The 
 - **Code:** the private GitHub repo. `web/` is the site, `server/` the server, `src/draw.ts` the draw, and `supabase/migrations/` the database.
 - **Secret keys:** in Cloudflare, set once when the site goes online. Never in the code.
 - **Group password:** scrambled in the database. Nobody can read it back.
-- **Personal data:** name, email, Google account number, animal, language, who buys for whom, and guesses. "Delete my account" removes it from our database at once. Resend keeps its copy of sent emails for 30 days, and services may keep short technical logs.
+- **Personal data:** name, email, Google account number, animal, language, who buys for whom, guesses, visits and steps. "Delete my account" removes it from our database at once. Resend keeps its copy of sent emails for 30 days, and services may keep short technical logs.
 
 ## Not proven yet
 

@@ -8,4 +8,6 @@ export type Kit = typeof ui & {
   /** Whether this page is still the one for them. If not, the right one is on its way to the screen. */
   stillHere: () => Promise<boolean>
   offerNews: () => void
+  /** Tells the server that this person did something on its list. The admin's previews get one that does nothing. */
+  seen: (name: string) => void
 }

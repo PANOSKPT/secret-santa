@@ -1,6 +1,6 @@
 # Server setup
 
-`worker.ts` serves the site and the API. `supabase.ts` holds the login cookies and the calls to Supabase. `emails.ts` writes and sends the emails. `daily.ts` runs once a day, see `triggers` in `wrangler.jsonc`. `live.ts` is what Cloudflare runs: the Worker with the pages from `web/after`, which `npm run build` puts in `built/pages.js` and never in `dist`. The Worker hands each one only to the people and in the step it is for, see `lockedRoutes`. The admin cannot open the last one while `WRAPPED_READY` in `wrangler.jsonc` is `no`. `stand-ins.ts` is only for tests.
+`worker.ts` serves the site and the API. `supabase.ts` holds the login cookies and the calls to Supabase. `emails.ts` writes and sends the emails. `daily.ts` runs once a day, see `triggers` in `wrangler.jsonc`. `live.ts` is what Cloudflare runs: the Worker with the pages from `web/after`, which `npm run build` puts in `built/pages.js` and never in `dist`. The Worker hands each one only to the people and in the step it is for, see `lockedRoutes`. `activity.js` is the admin's Analytics page. It is there and not in `dist` because its words name the later steps. `POST /api/seen` counts visits and always answers the same, so nobody can use it to ask what is open. The admin cannot open the story while `WRAPPED_READY` in `wrangler.jsonc` is `no`. `stand-ins.ts` is only for tests.
 
 Do this once for the test project and once for the real one. Setting names are in `.dev.vars.example`. Set each with `npx wrangler secret put NAME`.
 

@@ -8,8 +8,8 @@ import { CLASSES, KEYFRAMES, words } from '../web/after/wrapped/each.ts'
 import { words as ordinary } from '../web/after/wrapped/words.ts'
 
 const after = new URL('../web/after/', import.meta.url).pathname
-export const names = ['gifts', 'wrapped', 'wrappedEach', 'steps', 'try'] as const
-const entries: Record<(typeof names)[number], string> = { gifts: 'gifts', wrapped: 'wrapped', wrappedEach: 'wrapped', steps: 'steps', try: 'try' }
+export const names = ['gifts', 'wrapped', 'wrappedEach', 'steps', 'try', 'activity'] as const
+const entries: Record<(typeof names)[number], string> = { gifts: 'gifts', wrapped: 'wrapped', wrappedEach: 'wrapped', steps: 'steps', try: 'try', activity: 'activity' }
 /** The oldest phones it must work on: iPhones from iOS 16.0. Newer looks are added with @supports where they need it. */
 export const TARGET = ['es2022', 'safari16', 'ios16', 'chrome107', 'firefox104']
 

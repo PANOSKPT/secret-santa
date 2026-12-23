@@ -22,4 +22,4 @@ ui.actions.language = (button) => {
 }
 
 const { open } = await import(URL.createObjectURL(new Blob([tryPage], { type: 'text/javascript' })))
-open({ ...ui, api, language, stillHere: async () => true, offerNews() {} })
+open({ ...ui, api, language, stillHere: async () => true, offerNews() {}, seen() {} })

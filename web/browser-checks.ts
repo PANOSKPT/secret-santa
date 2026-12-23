@@ -87,7 +87,8 @@ test('a new friend joins, gets approved and drawn, and opens the match', async (
 
   await admin.press('My gift')
   await drawNames(admin)
-  await admin.waitForText('0 of 4 opened')
+  await admin.press('See who has done what')
+  await admin.waitForText('Opened their match 0 of 4')
   await maya.sees('Your match is ready', 30_000)
 
   const receiver = await matchOf('Maya')
@@ -111,8 +112,8 @@ test('a new friend joins, gets approved and drawn, and opens the match', async (
   await maya.sees('Your match is ready')
   assert.ok(!(await maya.page.content()).includes(receiver), 'hiding takes the match out of the page')
 
-  await admin.press('Draw')
-  await admin.waitForText('1 of 4 opened')
+  await admin.press('Analytics')
+  await admin.waitForText('Opened their match 1 of 4')
 
   assert.ok(!maya.requests.some((request) => /admin/.test(request)), 'a member never downloads the admin code')
   assert.ok(admin.requests.some((request) => /assets\/admin/.test(request)))
@@ -434,7 +435,6 @@ test('the admin sees which emails were not sent and sends them again', async () 
   resend.isDown = true
   await drawNames(admin)
   await admin.waitForText('3 emails weren’t sent.')
-  await admin.waitForText('Not opened yet · email not sent')
   await admin.press('Send again')
   await admin.waitForText('3 emails weren’t sent.')
   resend.isDown = false
@@ -1010,6 +1010,7 @@ for (const language of ['en', 'el'] as const) {
     await dialog(admin, '[data-do=askDraw]')
     await admin.page.click('[data-do=askDraw]')
     await press(admin, 'dialog .btn', 'admin-draw')
+    await press(admin, '[data-id=activity]', 'admin-activity')
     await press(admin, '[data-id=more]', 'admin-more')
     await admin.page.click('[data-do=askReveal]')
     await admin.page.locator('dialog .btn').click()

@@ -277,7 +277,7 @@ test('a member asking the database directly gets their own row and match, and no
   const [opened] = await asBob('select open_match() as match')
   assert.deepEqual(opened!.match, { name: Object.keys(ids).find((name) => ids[name] === mine.receiver), animal: null })
 
-  for (const table of ['pair_rules', 'draws', 'emails', 'settings', 'join_passes', 'password_tries', 'unsent_emails', 'guesses', 'draw_steps', 'answers', 'votes']) {
+  for (const table of ['pair_rules', 'draws', 'emails', 'settings', 'join_passes', 'password_tries', 'unsent_emails', 'guesses', 'draw_steps', 'answers', 'votes', 'friend_steps', 'activity']) {
     await assert.rejects(asBob(`select * from ${table}`), /permission denied/, table)
   }
   for (const change of [
@@ -288,6 +288,8 @@ test('a member asking the database directly gets their own row and match, and no
     'select draw_state()',
     'select admin_overview()',
     'select admin_overview_and_step()',
+    'select admin_activity()',
+    'select forget_activity()',
     `select set_step('drawn', 'gifts')`,
     'select step_of(1)',
     `select check_password('x', '1.1.1.1', 'eve@example.com')`,
@@ -301,7 +303,7 @@ test('a member asking the database directly gets their own row and match, and no
 test('someone who is not logged in gets nothing from the database', async () => {
   await group(3)
   const { rows } = await db.query<{ name: string }>(`select relname as name from pg_class where relnamespace = 'public'::regnamespace and relkind in ('r', 'v')`)
-  assert.equal(rows.length, 13)
+  assert.equal(rows.length, 15)
   for (const { name } of rows) await assert.rejects(asRole('anon', null, `select * from ${name}`), /permission denied/, name)
   const views = await db.query(`select from pg_class where relkind = 'v' and relnamespace = 'public'::regnamespace and reloptions @> '{security_invoker=on}'`)
   assert.equal(views.rows.length, 1)
@@ -311,7 +313,7 @@ test('someone who is not logged in gets nothing from the database', async () => 
       [role],
     )).rows.map((row) => row.name)
   assert.deepEqual(await callableBy('anon'), [])
-  assert.deepEqual(await callableBy('authenticated'), ['current_draw', 'guess_list', 'me', 'me_and_step', 'my_answers', 'my_step', 'my_story', 'open_match', 'open_match_and_guess', 'save_answers', 'save_guess', 'save_vote', 'update_me'])
+  assert.deepEqual(await callableBy('authenticated'), ['current_draw', 'guess_list', 'me', 'me_and_step', 'my_answers', 'my_step', 'my_story', 'open_match', 'open_match_and_guess', 'save_activity', 'save_answers', 'save_guess', 'save_vote', 'update_me'])
 })
 
 const ADMIN_ROUTES = [
@@ -326,6 +328,8 @@ const ADMIN_ROUTES = [
   'GET /api/admin/reveal',
   'GET /api/admin/page.js',
   'GET /api/admin/try.js',
+  'GET /api/admin/activity',
+  'GET /api/admin/activity.js',
   'POST /api/admin/step',
   'GET /api/admin/no-such-route',
 ]

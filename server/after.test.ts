@@ -105,7 +105,7 @@ test('the pages after the gifts answer only friends in the draw, in their own st
 test('the admin moves the draw on one step at a time, back only before the story opens, and nobody else can', async () => {
   const { admin, phones, step } = await party([['Ada', 'Bob', 'Cat']])
   const steps = async () => (await admin.send('GET /api/admin')).body.steps
-  assert.deepEqual(await steps(), { step: 'drawn', answered: 0, people: 3, ready: true })
+  assert.deepEqual(await steps(), { step: 'drawn', ready: true })
   await says(phones.Bob!.send('POST /api/admin/step', { from: 'drawn', to: 'gifts' }), 403, 'not-allowed')
   for (const [from, to, status, error] of [
     ['drawn', 'wrapped', 409, 'bad-request'], ['drawn', 'drawn', 409, 'bad-request'], ['gifts', 'wrapped', 409, 'draw-changed'], ['x', 'gifts', 409, 'draw-changed'],
@@ -123,7 +123,7 @@ test('the admin moves the draw on one step at a time, back only before the story
   env.WRAPPED_READY = 'yes'
   await passes(step('gifts', 'wrapped'))
   for (const to of ['gifts', 'drawn']) await says(step('wrapped', to), 409, 'bad-request')
-  assert.deepEqual(await steps(), { step: 'wrapped', answered: 0, people: 3, ready: true })
+  assert.deepEqual(await steps(), { step: 'wrapped', ready: true })
   assert.equal(resend.sent.length, sent, 'no step emails anyone')
 })
 
@@ -135,7 +135,7 @@ test('without a draw there are no steps', async () => {
   await says(ada.send('POST /api/admin/step', { from: 'drawn', to: 'gifts' }), 409, 'draw-changed')
 })
 
-test('answers are optional, limited, changeable until the story opens, and the admin sees only how many there are', async () => {
+test('answers are optional, limited, changeable until the story opens, and the admin sees none of it', async () => {
   const { admin, phones, step } = await party([['Ada', 'Bob', 'Cat']])
   await passes(step('drawn', 'gifts'))
   const bob = phones.Bob!
@@ -149,10 +149,9 @@ test('answers are optional, limited, changeable until the story opens, and the a
   await passes(phones.Cat!.send('POST /api/gifts', { thanks: 'Secret words' }))
 
   const seen = (await admin.send('GET /api/admin')).body
-  assert.equal(seen.steps.answered, 2)
+  assert.deepEqual(seen.steps, { step: 'gifts', ready: true }, 'a number that counts notes would tell who wrote only one')
   assert.doesNotMatch(JSON.stringify(seen), /Secret|ψψ/)
   await passes(bob.send('POST /api/gifts', { got: ' ', thanks: '' }))
-  assert.equal((await admin.send('GET /api/admin')).body.steps.answered, 1)
 
   await passes(step('gifts', 'drawn'))
   await says(bob.send('POST /api/gifts', { got: 'x' }), 404, 'not-found')
@@ -222,7 +221,7 @@ test('someone who leaves after the gifts changes nobody\'s match, emails nobody,
     assert.equal(resend.sent.length, sent)
     const overview = (await admin.send('GET /api/admin')).body
     assert.equal(overview.draw.needsRedraw, false)
-    assert.deepEqual(overview.steps, { step: until, answered: 3, people: 4, ready: true })
+    assert.deepEqual(overview.steps, { step: until, ready: true })
     if (until === 'gifts') {
       // Bob bought for Cat and has no match any more. He is still asked about his own gift.
       assert.equal((await phones.Bob!.send('GET /api/me')).body.page, '/api/gifts/page.js')

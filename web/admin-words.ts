@@ -4,7 +4,7 @@ import { language } from './words.ts'
 
 const en = {
   nav: 'Admin',
-  tabs: { people: 'People', draw: 'Draw', more: 'More' },
+  tabs: { people: 'People', draw: 'Draw', activity: 'Analytics', more: 'More' },
   someone: 'Someone',
   needsRedraw: 'Someone left and nobody could take over their gift. Draw again.',
 
@@ -70,10 +70,8 @@ const en = {
   keepDraw: 'Keep this draw',
   drawDone: 'Draw done',
   newDrawDone: 'New draw done.',
-  opened: (count: number, total: number) => `${count} of ${total} opened`,
-  hasOpened: 'Opened',
-  notOpened: 'Not opened yet',
-  noEmail: 'email not sent',
+  drawDoneText: 'Everyone can see their match.',
+  seeSteps: 'See who has done what',
   notEmailed: (count: number) => (count === 1 ? '1 email wasn’t sent.' : `${count} emails weren’t sent.`),
   sendAgain: 'Send again',
   emailsSent: 'Emails sent.',
@@ -106,7 +104,7 @@ const en = {
 
 const el: typeof en = {
   nav: 'Διαχείριση',
-  tabs: { people: 'Παρέα', draw: 'Κλήρωση', more: 'Επιπλέον' },
+  tabs: { people: 'Παρέα', draw: 'Κλήρωση', activity: 'Στατιστικά', more: 'Επιπλέον' },
   someone: 'Κάποιο άτομο',
   needsRedraw: 'Ένα άτομο έφυγε και δεν βρέθηκε ποιος να αναλάβει το δώρο του. Κάνε νέα κλήρωση.',
 
@@ -172,10 +170,8 @@ const el: typeof en = {
   keepDraw: 'Να μείνει αυτή',
   drawDone: 'Η κλήρωση έγινε',
   newDrawDone: 'Έγινε νέα κλήρωση.',
-  opened: (count, total) => (count === 0 ? 'Δεν το άνοιξε κανείς ακόμα' : `Το ${count === 1 ? 'άνοιξε' : 'άνοιξαν'} ${count} από ${total}`),
-  hasOpened: 'Το άνοιξε',
-  notOpened: 'Δεν το άνοιξε ακόμα',
-  noEmail: 'δεν στάλθηκε email',
+  drawDoneText: 'Όλοι μπορούν να δουν το χαρτάκι τους.',
+  seeSteps: 'Δες ποιος έκανε τι',
   notEmailed: (count) => (count === 1 ? 'Δεν στάλθηκε 1 email.' : `Δεν στάλθηκαν ${count} email.`),
   sendAgain: 'Στείλε ξανά',
   emailsSent: 'Τα email στάλθηκαν.',

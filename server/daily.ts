@@ -1,7 +1,7 @@
 import { sendAlarm, sendEmails } from './emails.ts'
 import { Visit, type Env } from './supabase.ts'
 
-/** Emails the admin when logins are broken. When they work, it sends any email that failed before. */
+/** Emails the admin when logins are broken. When they work, it deletes old activity and sends any email that failed before. */
 export async function dailyCheck(env: Env, waitMs = 60_000) {
   const site = new URL(env.SITE)
   const visit = new Visit(new Request(site), env)
@@ -10,6 +10,7 @@ export async function dailyCheck(env: Env, waitMs = 60_000) {
     await new Promise((done) => setTimeout(done, waitMs))
     if (!(await loginsWork(visit, env))) return void (await sendAlarm(env, site))
   }
+  await visit.asServer('forget_activity').catch((error) => console.error(`daily check: ${error}`))
   await sendEmails(visit, env, site)
 }
 

@@ -10,7 +10,7 @@ export type Env = {
   /** 'yes' once the story at the end is finished. Until then the admin cannot open it. */
   WRAPPED_READY: string
   /** The code of the pages that come later, from scripts/build-pages.ts. They are never in dist, where anyone could fetch them. */
-  PAGES: { gifts: string; wrapped: string; wrappedEach: string; steps: string; try: string }
+  PAGES: { gifts: string; wrapped: string; wrappedEach: string; steps: string; try: string; activity: string }
   VISITOR_LIMIT: { limit(visitor: { key: string }): Promise<{ success: boolean }> }
 }
 
@@ -32,6 +32,8 @@ const YEAR = 365 * 24 * 60 * 60
 /** One API request: the visitor's cookies, and the Supabase calls made for them. */
 export class Visit {
   readonly ip: string
+  /** Whether they are on a phone. Of what the browser says about itself, only this yes or no is ever used. */
+  readonly onPhone: boolean
   readonly setCookies: string[] = []
   private readonly env: Env
   private readonly cookies: Record<string, string | undefined>
@@ -39,6 +41,7 @@ export class Visit {
   constructor(request: Request, env: Env) {
     this.env = env
     this.ip = request.headers.get('cf-connecting-ip') ?? '0.0.0.0'
+    this.onPhone = /Mobi|Android|iPhone|iPad/i.test(request.headers.get('user-agent') ?? '')
     this.cookies = Object.fromEntries((request.headers.get('cookie') ?? '').split('; ').map((c) => c.split('=')))
   }
 
@@ -91,8 +94,8 @@ export class Visit {
   }
 
   /** The same for someone whose login works right now, and null for anyone else. It changes no cookies. */
-  async ifLoggedIn<T>(name: string): Promise<T | null> {
-    const response = this.cookie('access') ? await this.memberCall(name, {}) : undefined
+  async ifLoggedIn<T>(name: string, args: object = {}): Promise<T | null> {
+    const response = this.cookie('access') ? await this.memberCall(name, args) : undefined
     return response && response.status !== 401 ? result(name, response) : null
   }
 

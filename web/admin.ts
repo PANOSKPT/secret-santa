@@ -1,6 +1,7 @@
 import { draw, type Problem as DrawProblem, type Rules } from '../src/draw.ts'
 import { adminWords as words } from './admin-words.ts'
 import { api, Problem, type Match, type Me } from './api.ts'
+import type { Activity } from './after/activity.ts'
 import type { Steps } from './after/steps.ts'
 import * as ui from './ui.ts'
 import { language } from './words.ts'
@@ -27,11 +28,13 @@ import {
 type Person = Me & { email: string; notEmailed: boolean }
 type Rule = { a: string; b: string; type: 'block' | 'force' }
 type Overview = { people: Person[]; rules: Rule[]; draw: { drawnAt: string; needsRedraw: boolean } | null; page?: string; steps?: Steps; settled?: boolean }
-type Tab = 'people' | 'draw' | 'more'
+type Tab = 'people' | 'draw' | 'activity' | 'more'
 
 let data: Overview
 /** Part of the draw page, which only the admin can fetch. */
 let more: typeof import('./after/steps.ts') | undefined
+/** The Analytics page, which only the admin can fetch, and what it shows. */
+let activity: { page: typeof import('./after/activity.ts'); data: Activity }
 /** Who sits out of the draw being prepared. */
 let out = new Set<string>()
 
@@ -47,6 +50,9 @@ function page(tab: Tab, sky: Sky, title: string, picture: Html, message: Html | 
       html`<button data-do="tab" data-id="${id}" ${id === tab && html`aria-current="page"`}>${label}</button>`)}</nav>
     ${data.draw?.needsRedraw && problemBox(words().needsRedraw)}${message}${body}</div>`, 'long'), { keep })
 }
+
+/** For the pages from the server. Nothing the admin does in them is counted. */
+const kit = { ...ui, api, language, stillHere: async () => true, offerNews() {}, seen() {} }
 
 const pages: Record<Tab, (message?: Html) => void> = {
   people(message) {
@@ -65,20 +71,21 @@ const pages: Record<Tab, (message?: Html) => void> = {
 
   draw(message) {
     if (!data.draw) return chooser(message)
-    const own = more?.drawPage({ ...ui, api, language, stillHere: async () => true, offerNews() {} }, () => data.steps!, async () => {
+    const own = more?.drawPage(kit, () => data.steps!, async () => {
       state.me = await api<Me>('GET /api/me')
       await open('draw')
     })
     if (own && 'body' in own) return page('draw', 'orange', own.title, sprite('bear', 'excited'), message, own.body)
-    const people = inDraw()
-    const opened = people.filter((p) => p.match === 'opened').length
-    const notEmailed = people.filter((p) => p.notEmailed).length
+    // Only how many, never who: when someone leaves, the one person who gets a new email was buying for them.
+    const notEmailed = inDraw().filter((p) => p.notEmailed).length
     page('draw', 'orange', words().drawDone, sprite('bear', 'excited'), message, html`
       ${notEmailed > 0 && html`${problemBox(words().notEmailed(notEmailed))}<button class="btn" data-do="sendEmails">${words().sendAgain}</button>`}
-      <section><h2>${words().opened(opened, people.length)}</h2><div class="meter" aria-hidden="true">${people.map((_, i) => html`<i class="${i < opened && 'on'}"></i>`)}</div></section>
-      <ul class="rows">${people.map((p) => html`<li>${face(p.animal)}<p class="who">${p.name}<small>${p.match === 'opened' ? words().hasOpened : words().notOpened}${p.notEmailed && ` · ${words().noEmail}`}</small></p>
-        ${p.match === 'opened' && html`<span class="arrow">${icon('check')}</span>`}</li>`)}</ul>
+      <p>${words().drawDoneText}</p><button class="btn plain" data-do="tab" data-id="activity">${words().seeSteps}</button>
       ${own?.button}<button class="btn plain" data-do="chooseAgain">${words().drawAgain}</button>`)
+  },
+
+  activity(message) {
+    page('activity', 'yellow', words().tabs.activity, sprite('owl', 'idle'), message, activity.page.body(kit, activity.data))
   },
 
   more(message) {
@@ -171,6 +178,10 @@ async function load() {
 }
 async function open(tab: Tab, message?: string) {
   await load()
+  if (tab === 'activity') {
+    const { page, ...data } = await api<Activity & { page: string }>('GET /api/admin/activity')
+    activity = { page: await import(/* @vite-ignore */ page), data }
+  }
   pages[tab](message ? note(message) : undefined)
 }
 const remove = (id: string) => api('POST /api/admin/remove', { id })

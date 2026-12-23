@@ -93,9 +93,17 @@ const routes: Record<string, Handler> = {
     refuseIf(await visit.asMember('save_guess', { p_guess: id }), 409)
   },
 
+  /** Which screens someone opened, by name. It says nothing back, not even that a name is unknown or not open yet, and a
+      problem here must never reach anyone. It also never renews the login: a page that is closing would lose the new one. */
+  async 'POST /api/seen'(visit, { seen }) {
+    const names = Array.isArray(seen) ? seen.slice(0, 50).filter((name) => typeof name === 'string' && name.length < 20) : []
+    if (names.length) await visit.ifLoggedIn('save_activity', { p_seen: names, p_phone: visit.onPhone }).catch(() => {})
+  },
+
   async 'GET /api/admin'(visit, _, env) {
-    const { step, answered, people_now, ...overview } = await visit.asServer<Record<string, unknown>>('admin_overview_and_step')
-    return step ? { ...overview, settled: step !== 'drawn', page: '/api/admin/page.js', steps: { step, answered, people: people_now, ready: env.WRAPPED_READY === 'yes' } } : overview
+    // How many answered stays here: it counts thank-you notes too, and next to the Analytics page it would tell who wrote only one.
+    const { step, answered: _answered, people_now: _people, ...overview } = await visit.asServer<Record<string, unknown>>('admin_overview_and_step')
+    return step ? { ...overview, settled: step !== 'drawn', page: '/api/admin/page.js', steps: { step, ready: env.WRAPPED_READY === 'yes' } } : overview
   },
 
   async 'GET /api/admin/page.js'(_, __, env) {
@@ -105,6 +113,15 @@ const routes: Record<string, Handler> = {
   /** The story with made-up friends, for the admin to try. It also works while the story is not ready to open. */
   async 'GET /api/admin/try.js'(_, __, env) {
     return new Script(env.PAGES.try)
+  },
+
+  /** Who has done which step and who was here. Its page is as hidden as the others, because it names what comes later. */
+  async 'GET /api/admin/activity'(visit) {
+    return { ...(await visit.asServer<object>('admin_activity')), page: '/api/admin/activity.js' }
+  },
+
+  async 'GET /api/admin/activity.js'(_, __, env) {
+    return new Script(env.PAGES.activity)
   },
 
   async 'POST /api/admin/step'(visit, { from, to }, env) {

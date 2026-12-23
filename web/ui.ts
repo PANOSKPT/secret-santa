@@ -1,4 +1,5 @@
 import { Problem, type Animal, type Me } from './api.ts'
+import { arrived } from './count.ts'
 import { language, words } from './words.ts'
 
 class Html {
@@ -39,6 +40,7 @@ export function show(name: string, draw: () => Html, { keep, after }: Options = 
   redrawScreen = () => show(name, draw, { keep: true, after })
   const focusedId = keep && document.activeElement?.id
   for (const open of document.querySelectorAll<HTMLDialogElement>('body > dialog')) open.close()
+  if (app.dataset.screen !== name) arrived(name)
   app.dataset.screen = name
   app.innerHTML = draw().text
   // The phone's browser bar takes the screen's sky color.

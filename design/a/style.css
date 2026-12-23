@@ -265,6 +265,7 @@ dialog.news[open]::backdrop { animation: fade .3s steps(3); }
 @media (max-width: 380px) { .guess:has(.unknown) .tag { display: none; } } /* the question fills the button by itself */
 @media (max-width: 350px) { .cast-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 380px) { nav.tabs:lang(el) { gap: 0; } nav.tabs:lang(el) button { font-size: 15px; } }
+@media (max-width: 350px) { nav.tabs:lang(el) button { padding: 0 3px; font-size: 13.5px; } }
 @media (max-height: 480px) { dialog { max-height: 100dvh; padding-top: 20px; overflow: auto; } dialog .sprite { display: none; } }
 
 /* A mouse or trackpad */

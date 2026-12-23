@@ -1,10 +1,11 @@
 // The admin's buttons that move the draw on, and what the draw page shows after that.
 import type { Kit } from './kit.ts'
 import type { Html } from '../ui.ts'
+import type { Activity } from './activity.ts'
 
 const TRY = '/api/admin/try.js'
 
-export type Steps = { step: 'drawn' | 'gifts' | 'wrapped'; answered: number; people: number; ready: boolean }
+export type Steps = { step: 'drawn' | 'gifts' | 'wrapped'; ready: boolean }
 
 const words = {
   en: {
@@ -14,13 +15,12 @@ const words = {
     giftsYes: 'Yes, everyone',
     notYet: 'Not yet',
     given: 'Gifts given',
-    answered: (n: number, of: number) => `${n} of ${of} answered`,
     secret: 'Nobody sees what they wrote yet, not even you.',
     openWrapped: 'Open Wrapped',
     notReady: 'The slides aren’t finished, so Wrapped can’t open yet.',
     wrapTitle: 'Open Wrapped?',
     wrapText: 'Everyone can watch it right away, and answers can’t be changed any more. You can’t undo this.',
-    missing: (n: number) => (n === 0 ? '' : `${n} ${n === 1 ? 'person' : 'people'} didn’t answer yet. `),
+    missing: (n: number) => (n === 0 ? '' : `${n} ${n === 1 ? 'person' : 'people'} didn’t say what they got yet. `),
     stepBack: 'Step back',
     backTitle: 'Step back?',
     backText: 'Guesses open again. What friends wrote is kept. Nobody is emailed.',
@@ -36,13 +36,12 @@ const words = {
     giftsYes: 'Ναι, όλοι',
     notYet: 'Όχι ακόμα',
     given: 'Τα δώρα δόθηκαν',
-    answered: (n: number, of: number) => `Απάντησαν: ${n} από ${of}`,
     secret: 'Κανείς δεν βλέπει ακόμα τι έγραψαν, ούτε εσύ.',
     openWrapped: 'Άνοιξε το Wrapped',
     notReady: 'Η ιστορία δεν είναι έτοιμη, οπότε το Wrapped δεν ανοίγει ακόμα.',
     wrapTitle: 'Να ανοίξει το Wrapped;',
     wrapText: 'Όλοι θα μπορούν να το δουν αμέσως και οι απαντήσεις δεν θα αλλάζουν πια. Αυτό δεν αναιρείται.',
-    missing: (n: number) => (n === 0 ? '' : n === 1 ? '1 άτομο δεν απάντησε ακόμα. ' : `${n} άτομα δεν απάντησαν ακόμα. `),
+    missing: (n: number) => (n === 0 ? '' : n === 1 ? '1 άτομο δεν είπε ακόμα τι πήρε. ' : `${n} άτομα δεν είπαν ακόμα τι πήραν. `),
     stepBack: 'Ένα βήμα πίσω',
     backTitle: 'Ένα βήμα πίσω;',
     backText: 'Θα μπορούν να μαντέψουν ξανά. Ό,τι έγραψαν μένει. Δεν στέλνεται email.',
@@ -57,7 +56,7 @@ const words = {
 export function drawPage(kit: Kit, steps: () => Steps, reload: () => Promise<void>): { button: Html } | { title: string; body: Html } {
   const { html, ask, api, actions } = kit
   const w = words[kit.language()]
-  const { step, answered, people, ready } = steps()
+  const { step, ready } = steps()
   const move = (from: string, to: string) => async () => {
     try {
       await api('POST /api/admin/step', { from, to })
@@ -71,7 +70,12 @@ export function drawPage(kit: Kit, steps: () => Steps, reload: () => Promise<voi
   Object.assign(actions, {
     askGifts: () => ask({ mood: 'excited', title: w.giftsTitle, text: w.giftsText, yes: w.giftsYes, no: w.notYet, run: move('drawn', 'gifts') }),
     askBack: () => ask({ mood: 'idle', title: w.backTitle, text: w.backText, yes: w.stepBack, no: w.stay, run: move('gifts', 'drawn') }),
-    askWrapped: () => ask({ careful: true, mood: 'excited', title: w.wrapTitle, text: w.missing(people - answered) + w.wrapText, yes: w.openWrapped, no: w.notYet, run: move('gifts', 'wrapped') }),
+    askWrapped: async () => {
+      // The same people the Analytics page names. Any other count next to it could tell who wrote only a thank-you.
+      const { people } = await api<Activity>('GET /api/admin/activity')
+      const missing = people.filter((p) => p.inDraw && !p.done.includes('said')).length
+      ask({ careful: true, mood: 'excited', title: w.wrapTitle, text: w.missing(missing) + w.wrapText, yes: w.openWrapped, no: w.notYet, run: move('gifts', 'wrapped') })
+    },
     // The story with made-up friends, which only the admin can fetch. Nothing in it reaches the server.
     tryWrapped: async () => (await import(/* @vite-ignore */ TRY)).open(kit),
   })
@@ -81,8 +85,7 @@ export function drawPage(kit: Kit, steps: () => Steps, reload: () => Promise<voi
   if (step === 'wrapped') return { title: w.isOpen, body: html`<p>${w.isOpenText}</p>${tryIt}` }
   return {
     title: w.given,
-    body: html`<section><h2>${w.answered(answered, people)}</h2><div class="meter" aria-hidden="true">${Array.from({ length: people }, (_, i) => html`<i class="${i < answered && 'on'}"></i>`)}</div></section>
-      <p>${ready ? w.secret : w.notReady}</p>
+    body: html`<p>${ready ? w.secret : w.notReady}</p>
       <button class="btn" data-do="askWrapped" ${!ready && html`disabled`}>${w.openWrapped}</button>
       <button class="btn plain" data-do="askBack">${w.stepBack}</button>${tryIt}`,
   }

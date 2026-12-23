@@ -68,7 +68,7 @@ test('a friend answers, changes it, and sees the story once the admin opens it',
   await admin.press('Everyone has their gift')
   await admin.press('Yes, everyone')
   await admin.sees('Gifts given')
-  await admin.waitForText('0 of 3 answered')
+  await admin.waitForText('Nobody sees what they wrote yet')
   assert.doesNotMatch(await admin.text(), /Draw again/)
 
   await admin.press('My gift')
@@ -99,10 +99,10 @@ test('a friend answers, changes it, and sees the story once the admin opens it',
 
   await admin.press('Admin')
   await admin.press('Draw')
-  await admin.waitForText('1 of 3 answered')
+  await admin.sees('Gifts given')
   assert.doesNotMatch(await admin.text(), /frog/)
   await admin.press('Open Wrapped')
-  await admin.waitForText('2 people didn’t answer yet.')
+  await admin.waitForText('2 people didn’t say what they got yet.')
   await admin.page.click('dialog .btn')
   await admin.sees('Wrapped is open')
 
@@ -453,7 +453,13 @@ test('no file that anyone can fetch says anything about what comes later', async
 
   // Every sentence and name of the locked pages, except what the site already says itself.
   const quoted = Object.values(pages).flatMap((code) => code.split(/[`"<>]|\$\{[^}]*\}/)).map((text) => text.trim())
-  const saidAnyway = ['Not yet', 'Άνοιξέ το', 'Όχι ακόμα', 'Αποθήκευση', 'Someone left', 'Ένα άτομο έφυγε', 'Κλείσιμο', 'Κοινοποίηση', 'AbortError', 'Bricolage Display']
+  const saidAnyway = ['Not yet', 'Άνοιξέ το', 'Όχι ακόμα', 'Αποθήκευση', 'Someone left', 'Ένα άτομο έφυγε', 'Κλείσιμο', 'Κοινοποίηση', 'AbortError', 'Bricolage Display',
+    // The admin's Analytics page names the screens as the site does.
+    'Settings', 'What’s new', 'Ρυθμίσεις',
+    // The public admin script opens that page. The draw's locked page asks it for one number.
+    'GET /api/admin/activity',
+    // The site names the first of these under the guess, which is checked by itself below.
+    'Wrapped', 'Europe/Athens']
   const secret = [...new Set(quoted.filter((text) => !saidAnyway.includes(text) && /^[A-ZΑ-ΩΆ-Ώ][^=;(){}]{5,}$/.test(text)))]
   assert.ok(secret.includes('How was your gift?') && secret.includes('Όλοι πήραν το δώρο τους') && secret.length > 40, `${secret.length} sentences`)
   assert.ok(secret.includes('Wait a second...') && secret.includes('Τα λέμε του χρόνου!') && secret.includes('Try it with made-up friends'), 'the slides and the preview')

@@ -1,4 +1,5 @@
 import { animals, api, Problem, type Animal, type GuessList, type Match, type Me, type Opened } from './api.ts'
+import { arrived, seen } from './count.ts'
 import { news, sharePath, today, type News } from './news.ts'
 import { humanToken, isInAppBrowser, showGoogleButton, startHumanCheck } from './outside.ts'
 import * as ui from './ui.ts'
@@ -423,7 +424,8 @@ const brokenScreen = (problem: Problem) =>
 async function openPage(path: string) {
   try {
     const { open } = await import(/* @vite-ignore */ path)
-    await open({ ...ui, api, language, stillHere, offerNews })
+    await open({ ...ui, api, language, stillHere, offerNews, seen })
+    arrived('curtain') // It is their home screen now.
   } catch (error) {
     brokenScreen(error instanceof Problem ? error : new Problem('offline'))
   }

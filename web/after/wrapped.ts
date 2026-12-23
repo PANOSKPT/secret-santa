@@ -13,7 +13,7 @@ export function open(kit: Kit) {
 
   actions.openStory = async () => {
     if (!(await kit.stillHere())) return
-    await tell(kit, { story: () => kit.api<Story>('GET /api/wrapped'), vote: (id) => kit.api('POST /api/wrapped/vote', { id }) }, ready)
+    await tell(kit, { story: () => kit.api<Story>('GET /api/wrapped'), vote: (id) => kit.api('POST /api/wrapped/vote', { id }), did: kit.seen }, ready)
   }
   ready()
 }

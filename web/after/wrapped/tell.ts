@@ -9,7 +9,12 @@ import { plan, type Story } from './story.ts'
 import { words } from './words.ts'
 
 /** Where the story comes from: the server, or a made-up one that stays on the phone. */
-export type Source = { story(): Promise<Story>; vote(id: string): Promise<void> }
+export type Source = {
+  story(): Promise<Story>
+  vote(id: string): Promise<void>
+  /** Only the real story tells the server, and only these four. Never which slides or how many: some exist for only two people. */
+  did?(what: 'started' | 'finished' | 'shared' | 'saved'): void
+}
 
 export async function tell(kit: Kit, source: Source, close: () => void) {
   // The story's styles name only its own classes, so they change nothing else on the site.
@@ -17,6 +22,12 @@ export async function tell(kit: Kit, source: Source, close: () => void) {
   const lang = kit.language()
   const w = words[lang]
   let story = await source.story()
+  const told = new Set<string>()
+  const did = (what: Parameters<NonNullable<Source['did']>>[0]) => {
+    if (!told.has(what)) source.did?.(what)
+    told.add(what)
+  }
+  did('started')
   const slides = plan(story)
   const ballot = { busy: false, problem: null as string | null }
   let picture: Picture | undefined
@@ -40,7 +51,10 @@ export async function tell(kit: Kit, source: Source, close: () => void) {
         ballot.problem = null
         said.textContent = ''
       }
-      if (kind === 'share') showPicture()
+      if (kind === 'share') {
+        did('finished')
+        showPicture()
+      }
     },
     async vote(id, button) {
       if (ballot.busy || (story.vote === id && story.votes)) return
@@ -68,6 +82,7 @@ export async function tell(kit: Kit, source: Source, close: () => void) {
     },
     share(how) {
       if (!picture) return
+      did(how === 'share' ? 'shared' : 'saved')
       const { file, url } = picture
       // Called straight from the tap, with the picture made before: iPhones refuse to share after a wait.
       if (how === 'share' && navigator.canShare?.({ files: [file] })) {
