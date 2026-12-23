@@ -7,7 +7,7 @@ import { CROWD_MOST, crowd, giftList, plan, type Person, type Slide, type Story 
 import { words, type Language } from './words.ts'
 
 // ui.ts looks for the page when it loads. These tests only need its html`` and icon().
-Object.assign(globalThis, { document: { getElementById: () => ({ dataset: {} }), addEventListener() {}, documentElement: { lang: 'en' } } })
+Object.assign(globalThis, { document: { getElementById: () => ({ dataset: {}, addEventListener() {} }), addEventListener() {}, documentElement: { lang: 'en' } } })
 const ui = await import('../../ui.ts')
 const { stepsOf, statWords, views } = await import('./slides.ts')
 const kit = ui as unknown as Kit
