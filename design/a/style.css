@@ -25,6 +25,7 @@ h1 { font: 800 clamp(44px, 13.4vw, 54px)/.95 var(--display); letter-spacing: -.0
 .name { font-size: clamp(72px, 22vw, 96px); }
 .name.long { font-size: min(clamp(40px, 12vw, 56px), (100vw - 48px) * 1.75 / var(--letters)); } /* the longest word fits on one line */
 :lang(el) p { text-wrap: pretty; }
+.sky p.countdown { margin-top: 14px; padding: 5px 14px 6px; border: var(--line); border-radius: 20px; background: #fff; font-size: 17px; font-weight: 700; }
 h1 .lead { display: block; font: 600 20px/1.3 var(--text); letter-spacing: 0; margin-bottom: 6px; }
 
 .stage { flex: 1; display: flex; align-items: flex-end; justify-content: center; min-height: 150px; padding-top: 8px; margin-bottom: -10px; position: relative; z-index: 1; pointer-events: none; }
@@ -55,6 +56,7 @@ h1 .lead { display: block; font: 600 20px/1.3 var(--text); letter-spacing: 0; ma
 .field span { display: block; margin: 0 0 6px 4px; font-size: 15px; font-weight: 600; }
 .field input, .field select { width: 100%; height: 58px; padding: 0 18px; border: var(--line); border-radius: 20px; background: #fff; font-size: 19px; font-weight: 600; appearance: none; text-overflow: ellipsis; }
 .field select { padding-right: 40px; background: #fff var(--down) right 14px center / 18px no-repeat; }
+.field ::-webkit-date-and-time-value { text-align: left; } /* iPhones center a date */
 .field.bad input { background: #ffe1db; }
 .error { font-weight: 600; }
 
@@ -131,7 +133,7 @@ h1 .lead { display: block; font: 600 20px/1.3 var(--text); letter-spacing: 0; ma
    so it rises from there and uncovers the button. "Buying for" and "Hide it" were there already, so they stay in place. */
 @media (prefers-reduced-motion: no-preference) {
   #app[data-from=curtain][data-screen=match] { --up: 32px; }
-  #app[data-from=curtain][data-screen=match] :is(h1.name, .stage) { animation: come-up .46s var(--settle); }
+  #app[data-from=curtain][data-screen=match] :is(h1.name, .countdown, .stage) { animation: come-up .46s var(--settle); }
   #app[data-from=curtain][data-screen=match] h1.name .lead { animation: stay .46s var(--settle); }
 }
 @media (prefers-reduced-motion: no-preference) and (max-width: 639px), (prefers-reduced-motion: no-preference) and (orientation: portrait) {

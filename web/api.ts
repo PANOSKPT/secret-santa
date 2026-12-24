@@ -12,6 +12,8 @@ export type Me = Match & {
   isAdmin: boolean
   language: Language
   match: 'sealed' | 'opened' | null
+  /** When everyone swaps gifts, like 2027-01-06, once the admin has set it. */
+  giftDay?: string
   /** Where the script of their page is, when the server has one for them. */
   page?: string
 }

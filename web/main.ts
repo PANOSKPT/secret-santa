@@ -228,12 +228,19 @@ const guessButton = ({ guess }: Opened) => html`<button type="button" class="gue
   <span class="who">${guess && html`<small>${words().yourGuess}</small>`}${guess ? guess.name : words().whoHasYou}</span>
   <span class="tag">${guess ? words().changeGuess : words().takeGuess}</span></button>`
 
+/** The site counts days in Greek time, wherever the phone is. */
+function countdown() {
+  const today = new Date().toLocaleDateString('sv', { timeZone: 'Europe/Athens' })
+  const days = (Date.parse(state.me?.giftDay ?? '') - Date.parse(today)) / 86_400_000
+  return days >= 0 && html`<p class="countdown">${words().untilGifts(days)}</p>`
+}
+
 function matchScreen(match: Opened) {
   opened = match
   const { name, animal } = match
   const longestWord = Math.max(...name.split(/[\s-]/).map((word) => word.length))
   show('match', () => matchScene(html`<h1 tabindex="-1" class="name ${name.length > 8 && 'long'}" style="--letters:${longestWord + 1}">
-    <span class="lead">${words().buyingFor}</span>${name}</h1>`, animal, guessButton(match)), { after: () => setTimeout(() => currentScreen() === 'match' && offerNews(), NEWS_AFTER_MATCH_MS) })
+    <span class="lead">${words().buyingFor}</span>${name}</h1>${countdown()}`, animal, guessButton(match)), { after: () => setTimeout(() => currentScreen() === 'match' && offerNews(), NEWS_AFTER_MATCH_MS) })
 }
 
 /** Everyone else in the draw, and which one they picked. */

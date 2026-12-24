@@ -313,7 +313,20 @@ test('someone who is not logged in gets nothing from the database', async () => 
       [role],
     )).rows.map((row) => row.name)
   assert.deepEqual(await callableBy('anon'), [])
-  assert.deepEqual(await callableBy('authenticated'), ['current_draw', 'guess_list', 'me', 'me_and_step', 'my_answers', 'my_step', 'my_story', 'open_match', 'open_match_and_guess', 'save_activity', 'save_answers', 'save_guess', 'save_vote', 'update_me'])
+  assert.deepEqual(await callableBy('authenticated'), ['current_draw', 'gift_day', 'guess_list', 'me', 'me_and_step', 'my_answers', 'my_step', 'my_story', 'open_match', 'open_match_and_guess', 'save_activity', 'save_answers', 'save_guess', 'save_vote', 'update_me'])
+})
+
+test('the admin sets the gift day, approved friends see it, and it can be taken away', async () => {
+  const { admin, phones } = await group(3)
+  const pending = new Phone('Zoe')
+  await pending.login(PASSWORD)
+  const day = async (phone: Phone) => (await phone.send('GET /api/me')).body
+  assert.equal('giftDay' in (await day(phones[1]!)), false)
+  await passes(admin.send('POST /api/admin/gift-day', { day: '2027-01-06' }))
+  assert.equal((await day(phones[1]!)).giftDay, '2027-01-06')
+  assert.equal('giftDay' in (await day(pending)), false)
+  await passes(admin.send('POST /api/admin/gift-day', { day: null }))
+  assert.equal('giftDay' in (await day(phones[1]!)), false)
 })
 
 const ADMIN_ROUTES = [
@@ -322,6 +335,7 @@ const ADMIN_ROUTES = [
   'POST /api/admin/remove',
   'POST /api/admin/password',
   'POST /api/admin/rules',
+  'POST /api/admin/gift-day',
   'DELETE /api/admin/rules',
   'POST /api/admin/draw',
   'POST /api/admin/emails',

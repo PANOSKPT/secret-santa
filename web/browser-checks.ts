@@ -119,6 +119,43 @@ test('a new friend joins, gets approved and drawn, and opens the match', async (
   assert.ok(admin.requests.some((request) => /assets\/admin/.test(request)))
 })
 
+test('the admin sets the gift day, and friends count down to it', async () => {
+  const admin = await joinAdmin()
+  await addPeople('Ben', 'Lucy')
+  await drawNames(admin)
+  const away = (days: number) => new Date(Date.now() + days * 86_400_000).toLocaleDateString('sv', { timeZone: 'Europe/Athens' })
+  const save = async (days: number) => {
+    await admin.page.waitForSelector('[name=day]')
+    await admin.page.$eval('[name=day]', (field, day) => ((field as HTMLInputElement).value = day), away(days))
+    await admin.page.click('[data-do=saveDay] .btn')
+  }
+  const countdown = async () => {
+    await admin.press('My gift')
+    await admin.press('Show me')
+    await admin.page.waitForSelector('.guess')
+    const text = await admin.page.evaluate(() => document.querySelector('.countdown')?.textContent ?? null)
+    await admin.press('Hide it')
+    await admin.press('Admin')
+    await admin.press('More')
+    return text
+  }
+  await admin.press('More')
+  assert.equal(await countdown(), null)
+  for (const [days, text] of [[14, '14 sleeps until gifts'], [1, '1 sleep until gifts'], [0, 'It’s gift day!']] as const) {
+    await save(days)
+    await admin.waitForText('The countdown is on.')
+    assert.equal(await countdown(), text)
+  }
+  await db.query('update public.settings set gift_day = $1', [away(-1)])
+  await admin.page.reload()
+  await admin.press('Admin')
+  await admin.press('More')
+  assert.equal(await countdown(), null, 'nothing once the day has passed')
+  await admin.press('Remove the countdown')
+  await admin.waitForText('The countdown is off.')
+  assert.equal((await db.query<{ gift_day: string | null }>('select gift_day from public.settings')).rows[0]!.gift_day, null)
+})
+
 test('the button opens the match too, and a failure closes the curtain again', async () => {
   const admin = await joinAdmin()
   await addPeople('Ben', 'Lucy')
@@ -400,7 +437,7 @@ test('the admin sets pairs, removes someone, changes the password and reveals th
   await admin.page.select('[name=b]', ben)
   await admin.press('Add rule')
   await admin.waitForText('Pick two different people.')
-  const labels = () => admin.page.$$eval('.field > span', (spans) => spans.filter((span) => span.offsetParent).map((span) => span.textContent))
+  const labels = () => admin.page.$$eval('.two .field > span', (spans) => spans.filter((span) => span.offsetParent).map((span) => span.textContent))
   assert.deepEqual(await labels(), ['Person', 'And'])
   await admin.page.select('[name=b]', lucy)
   await admin.page.click('[value=force]')
@@ -1117,6 +1154,7 @@ for (const language of ['en', 'el'] as const) {
     await press(admin, '[data-do=approve]', 'admin-people')
     const [long, , ben, lucy] = await addPeople(LONG, 'Ελευθερία', 'Ben', 'Lucy')
     await addRule(long!, ben!, 'block')
+    await db.query("update public.settings set gift_day = (now() at time zone 'Europe/Athens')::date + 14")
     await addRule(lucy!, long!, 'force')
     await press(admin, '[data-id=people]', 'admin-people')
     await dialog(admin, `[data-do=askRemove][data-id="${long}"]`)

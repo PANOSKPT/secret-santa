@@ -142,6 +142,10 @@ const routes: Record<string, Handler> = {
     refuseIf(await visit.asServer('set_password', { p_password: password }), 400)
   },
 
+  async 'POST /api/admin/gift-day'(visit, { day }) {
+    await visit.asServer('set_gift_day', { p_day: day || null })
+  },
+
   async 'POST /api/admin/rules'(visit, { a, b, type }) {
     await visit.asServer('save_rule', { p_a: a, p_b: b, p_type: type })
   },
