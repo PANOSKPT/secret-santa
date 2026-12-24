@@ -136,10 +136,10 @@ test('the admin sets the gift day, and friends count down to it', async () => {
     const text = await admin.page.evaluate(() => document.querySelector('.countdown')?.textContent ?? null)
     await admin.press('Hide it')
     await admin.press('Admin')
-    await admin.press('More')
+    await admin.press('Draw')
     return text
   }
-  await admin.press('More')
+  await admin.press('Draw')
   assert.equal(await countdown(), null)
   for (const [days, text] of [[14, '14 sleeps until gifts'], [1, '1 sleep until gifts'], [0, 'It’s gift day!']] as const) {
     await save(days)
@@ -149,7 +149,7 @@ test('the admin sets the gift day, and friends count down to it', async () => {
   await db.query('update public.settings set gift_day = $1', [away(-1)])
   await admin.page.reload()
   await admin.press('Admin')
-  await admin.press('More')
+  await admin.press('Draw')
   assert.equal(await countdown(), null, 'nothing once the day has passed')
   await admin.press('Remove the countdown')
   await admin.waitForText('The countdown is off.')
@@ -437,7 +437,7 @@ test('the admin sets pairs, removes someone, changes the password and reveals th
   await admin.page.select('[name=b]', ben)
   await admin.press('Add rule')
   await admin.waitForText('Pick two different people.')
-  const labels = () => admin.page.$$eval('.two .field > span', (spans) => spans.filter((span) => span.offsetParent).map((span) => span.textContent))
+  const labels = () => admin.page.$$eval('.field > span', (spans) => spans.filter((span) => span.offsetParent).map((span) => span.textContent))
   assert.deepEqual(await labels(), ['Person', 'And'])
   await admin.page.select('[name=b]', lucy)
   await admin.page.click('[value=force]')

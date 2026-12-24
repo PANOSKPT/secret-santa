@@ -81,7 +81,12 @@ const pages: Record<Tab, (message?: Html) => void> = {
     page('draw', 'orange', words().drawDone, sprite('bear', 'excited'), message, html`
       ${notEmailed > 0 && html`${problemBox(words().notEmailed(notEmailed))}<button class="btn" data-do="sendEmails">${words().sendAgain}</button>`}
       <p>${words().drawDoneText}</p><button class="btn plain" data-do="tab" data-id="activity">${words().seeSteps}</button>
-      ${own?.button}<button class="btn plain" data-do="chooseAgain">${words().drawAgain}</button>`)
+      ${own?.button}<button class="btn plain" data-do="chooseAgain">${words().drawAgain}</button>
+      <section><h2>${words().giftDay}</h2>
+      <form data-do="saveDay"><p>${words().giftDayText}</p><label class="field"><span>${words().giftDayLabel}</span>
+        <input type="date" name="day" value="${state.me!.giftDay ?? ''}" min="${new Date().toLocaleDateString('sv', { timeZone: 'Europe/Athens' })}" data-invalid="${words().pickDay}" required></label>
+        <button class="btn">${words().save}</button>
+        ${state.me!.giftDay && html`<button type="button" class="btn plain" data-do="removeDay">${words().removeDay}</button>`}</form></section>`)
   },
 
   activity(message) {
@@ -92,12 +97,7 @@ const pages: Record<Tab, (message?: Html) => void> = {
     const pick = (name: string, apart: string, buys: string) => html`<label class="field"><span class="apart">${apart}</span><span class="buys">${buys}</span>
       <select name="${name}" required data-invalid="${words().pickPerson}"><option value="">${words().pick}</option>
       ${approved().map((p) => html`<option value="${p.id}">${p.name}</option>`)}</select></label>`
-    page('more', 'lime', words().more, sprite('reindeer', 'idle'), message, html`<section><h2>${words().giftDay}</h2>
-      <form data-do="saveDay"><p>${words().giftDayText}</p><label class="field"><span>${words().giftDayLabel}</span>
-        <input type="date" name="day" value="${state.me!.giftDay ?? ''}" min="${new Date().toLocaleDateString('sv', { timeZone: 'Europe/Athens' })}" data-invalid="${words().pickDay}" required></label>
-        <button class="btn">${words().save}</button>
-        ${state.me!.giftDay && html`<button type="button" class="btn plain" data-do="removeDay">${words().removeDay}</button>`}</form></section>
-      <section><h2>${words().pairs}</h2><div class="columns">
+    page('more', 'lime', words().more, sprite('reindeer', 'idle'), message, html`<section><h2>${words().pairs}</h2><div class="columns">
       <form data-do="addRule"><div class="two">${pick('a', words().person, words().from)}${pick('b', words().and, words().for)}</div>
       <div class="seg" role="radiogroup" aria-label="${words().rule}"><label><input type="radio" name="type" value="block" checked><span>${words().keepApart}</span></label>
       <label><input type="radio" name="type" value="force"><span>${words().buyFor}</span></label></div><button class="btn">${words().addRule}</button></form>
@@ -192,7 +192,7 @@ async function open(tab: Tab, message?: string) {
 async function setGiftDay(day: string | null, message: string) {
   await api('POST /api/admin/gift-day', { day })
   state.me = await api<Me>('GET /api/me')
-  await open('more', message)
+  await open('draw', message)
 }
 const remove = (id: string) => api('POST /api/admin/remove', { id })
 const idOf = (button: HTMLElement) => button.dataset.id!
